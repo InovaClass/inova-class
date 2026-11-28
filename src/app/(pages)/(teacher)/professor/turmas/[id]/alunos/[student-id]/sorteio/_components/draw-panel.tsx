@@ -1,20 +1,11 @@
 'use client'
 
 import { cn } from 'cn'
-import { motion, MotionConfig, useReducedMotion } from 'motion/react'
+import { MotionConfig } from 'motion/react'
 import Link from 'next/link'
-import {
-  useActionState,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState
-} from 'react'
+import { useActionState, useEffect, useRef, useState } from 'react'
 
-import {
-  rouletteDelayAt,
-  rouletteNames
-} from '@/app/(pages)/(teacher)/professor/turmas/[id]/alunos/[student-id]/sorteio/roulette'
+import { DrawRoulette } from '@/app/(pages)/(teacher)/_components/draw-roulette'
 import { Card, CardHeader } from '@/app/components/ui/8bit/card'
 import { FormMessage } from '@/app/components/ui/custom/form-message'
 import { SubmitButton } from '@/app/components/ui/custom/submit-button'
@@ -34,66 +25,6 @@ type DrawPanelProps = {
 const IDLE_STATE: FormState = { status: 'idle' }
 
 const BODY_TEXT_CLASSES = 'text-xs leading-relaxed wrap-anywhere'
-
-// The last name stays on screen a moment before the result replaces the roulette
-const LAST_NAME_HELD_FOR_IN_MS = 700
-
-const DrawRoulette = ({
-  names,
-  result,
-  onDone
-}: {
-  names: string[]
-  result: string
-  onDone: () => void
-}) => {
-  const reducedMotion = useReducedMotion()
-  const [sequence] = useState(() =>
-    rouletteNames(names, result, Math.floor(Math.random() * names.length))
-  )
-  const [step, setStep] = useState(0)
-  const done = useEffectEvent(onDone)
-  const roulette = useRef<HTMLDivElement>(null)
-  const last = step === sequence.length - 1
-
-  // The button that was pressed is gone, and the focus would drop to the body
-  useEffect(() => {
-    roulette.current?.focus()
-  }, [])
-
-  useEffect(() => {
-    if (reducedMotion) return done()
-    const timer = last
-      ? setTimeout(done, LAST_NAME_HELD_FOR_IN_MS)
-      : setTimeout(() => setStep(step + 1), rouletteDelayAt(step))
-    return () => clearTimeout(timer)
-  }, [reducedMotion, last, step])
-
-  return (
-    <div
-      ref={roulette}
-      tabIndex={-1}
-      className="flex flex-col gap-4 outline-none"
-    >
-      <p className={`${BODY_TEXT_CLASSES} text-muted-foreground`}>
-        Sorteando...
-      </p>
-      <motion.p
-        key={step}
-        aria-hidden="true"
-        className={cn(
-          'pixel-border w-fit px-2 py-1 text-sm leading-relaxed wrap-anywhere',
-          last && 'bg-hp text-neutral-950'
-        )}
-        initial={last ? { scale: 0.8 } : { y: -8 }}
-        animate={last ? { scale: [0.8, 1.1, 1] } : { y: 0 }}
-        transition={{ duration: last ? 0.3 : 0.05 }}
-      >
-        {sequence[step]}
-      </motion.p>
-    </div>
-  )
-}
 
 const DrawResult = ({
   consequence,
@@ -207,6 +138,7 @@ export const DrawPanel = ({
               names={consequenceNames}
               result={drawn.message}
               onDone={() => setRevealedId(drawn.id)}
+              resultClassName="bg-hp text-neutral-950"
             />
           )}
           {/* Before the HP check: the draw restores the HP, and the page returns with it full */}

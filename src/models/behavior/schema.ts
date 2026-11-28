@@ -13,7 +13,7 @@ import { kindOf } from './kind'
 
 // Coerced, since the form sends what was typed. A blank value counts as zero, so the teacher leaves
 // out what doesn't change
-const points = (label: string, min: number, max: number) =>
+export const points = (label: string, min: number, max: number) =>
   z.coerce
     .number<string | number>({ error: `${label}: informe um número inteiro.` })
     .int(`${label}: informe um número inteiro.`)

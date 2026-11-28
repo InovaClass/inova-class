@@ -120,7 +120,7 @@ const undoAward = async (
   const schoolClass = await classModel.findOwned(teacherId, classId)
   if (!schoolClass) throw classNotFound()
   if (!isId(batchId)) throw batchNotFound()
-  await ledgerModel.reverseBatch(schoolClass.id, batchId, teacherId)
+  await ledgerModel.reverseBatch(schoolClass.id, batchId, teacherId, 'behavior')
 }
 
 export const behaviorModel = {

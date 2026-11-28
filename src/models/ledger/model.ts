@@ -46,6 +46,7 @@ const announce = (classId: string) => classEventModel.publish(classId, 'ledger')
 // bonus or a late penalty only leaves together with its entry
 const REVERSIBLE_TYPES: Set<LedgerEntryType> = new Set([
   'behavior',
+  'random_event',
   'quest_reward'
 ])
 
@@ -352,22 +353,22 @@ const planReversals =
     }
   }
 
+// The type keeps one flow from undoing the batch of another
 const reverseBatch = async (
   classId: string,
   batchId: string,
-  createdById: string
+  createdById: string,
+  batchType: 'behavior' | 'random_event'
 ) => {
   const plan = planReversals(createdById)
   const result = await ledgerRepo.reverseBatch(
     classId,
     batchId,
     (balances, entries) => {
-      // Only an award is undone as a batch: a completed objective is reversed per student from the
-      // history, which also returns the submission
+      // Only an award or a random event is undone as a batch: a completed objective is reversed per
+      // student from the history, which also returns the submission
       if (
-        entries.some(
-          ({ type }) => type !== 'behavior' && type !== 'level_bonus'
-        )
+        entries.some(({ type }) => type !== batchType && type !== 'level_bonus')
       ) {
         throw batchNotFound()
       }
@@ -505,6 +506,7 @@ const listStudentHistory = async (
       createdAt: entry.createdAt,
       behaviorName: entry.behaviorName,
       consequenceName: entry.consequenceName,
+      randomEventName: entry.randomEventName,
       powerName: entry.powerName,
       rewardName: entry.rewardName,
       itemName: entry.itemName,

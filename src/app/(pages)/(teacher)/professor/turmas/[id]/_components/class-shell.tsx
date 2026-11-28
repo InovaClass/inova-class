@@ -43,6 +43,12 @@ export const ClassShell = ({
       {/* The frame is drawn outside the buttons, so the row needs room for it */}
       <div className="flex flex-wrap gap-6 p-1.5">
         <Link
+          href={`/professor/turmas/${schoolClass.id}/eventos/sorteio`}
+          className={linkButtonVariants()}
+        >
+          Sortear evento do dia
+        </Link>
+        <Link
           href={`/professor/turmas/${schoolClass.id}/comportamentos`}
           className={linkButtonVariants({ variant: 'outline' })}
         >
@@ -53,6 +59,12 @@ export const ClassShell = ({
           className={linkButtonVariants({ variant: 'outline' })}
         >
           Consequências
+        </Link>
+        <Link
+          href={`/professor/turmas/${schoolClass.id}/eventos`}
+          className={linkButtonVariants({ variant: 'outline' })}
+        >
+          Eventos
         </Link>
         <Link
           href={`/professor/turmas/${schoolClass.id}/poderes`}

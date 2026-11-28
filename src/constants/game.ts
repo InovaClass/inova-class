@@ -13,6 +13,7 @@ export const LEDGER_ENTRY_TYPES = [
   'hp_restore',
   'quest_reward',
   'quest_penalty',
+  'random_event',
   'reversal'
 ] as const
 
