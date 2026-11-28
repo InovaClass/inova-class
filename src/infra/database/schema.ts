@@ -206,6 +206,29 @@ export const consequences = snakeCase.table(
   (table) => [index().on(table.classId)]
 )
 
+// Unlike a behavior, an event may have no values (a rule of the day) or values of both signs. Removing
+// one sets `removedAt`, since ledger entries keep pointing to it through `sourceId`
+export const randomEvents = snakeCase.table(
+  'random_events',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    classId: uuid()
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    description: text(),
+    xp: integer().notNull(),
+    hp: integer().notNull(),
+    coins: integer().notNull(),
+    removedAt: timestamp({ withTimezone: true }),
+    ...timestamps
+  },
+  (table) => [
+    index().on(table.classId),
+    check('random_events_xp_check', sql`${table.xp} >= 0`)
+  ]
+)
+
 // `characterClass` is validated against the sprite manifest in the power schema, as on `enrollments`.
 // Disabling one hides it from the students and keeps it listed for the teacher; removing one sets
 // `removedAt`, since ledger entries keep pointing to it through `sourceId`
@@ -305,8 +328,8 @@ export const ledgerEntries = snakeCase.table(
     xpDelta: integer().notNull(),
     hpDelta: integer().notNull(),
     coinDelta: integer().notNull(),
-    // No foreign key, since it points to a behavior, consequence, power, reward or owned item depending
-    // on `type`
+    // No foreign key, since it points to a behavior, consequence, power, reward, owned item, objective or
+    // random event depending on `type`
     sourceId: uuid(),
     parentEntryId: uuid().references((): AnyPgColumn => ledgerEntries.id, {
       onDelete: 'cascade'

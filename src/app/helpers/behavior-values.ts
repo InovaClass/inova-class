@@ -12,3 +12,7 @@ export const describeBehaviorValues = ({ xp, hp, coins }: BehaviorValues) =>
   ]
     .filter(Boolean)
     .join(', ')
+
+// An event without values only changes the rules of the day
+export const describeRandomEventValues = (values: BehaviorValues) =>
+  describeBehaviorValues(values) || 'Sem pontos'

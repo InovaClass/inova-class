@@ -12,6 +12,7 @@ const ENTRY_TITLES: Record<LedgerEntryType, string> = {
   hp_restore: 'HP restaurado',
   quest_reward: 'Objetivo',
   quest_penalty: 'Multa por atraso',
+  random_event: 'Evento do dia',
   reversal: 'Reversão'
 }
 
@@ -19,12 +20,14 @@ export const entryTitle = (entry: {
   type: LedgerEntryType
   behaviorName: string | null
   consequenceName: string | null
+  randomEventName: string | null
   powerName: string | null
   rewardName: string | null
   itemName: string | null
   objectiveName: string | null
 }) => {
   if (entry.consequenceName) return `Consequência: ${entry.consequenceName}`
+  if (entry.randomEventName) return `Evento do dia: ${entry.randomEventName}`
   if (entry.powerName) return `Poder: ${entry.powerName}`
   if (entry.rewardName) {
     return `${ENTRY_TITLES[entry.type]}: ${entry.rewardName}`

@@ -11,6 +11,7 @@ import {
   objectives,
   ownedItems,
   powers,
+  randomEvents,
   rewards,
   users
 } from '@/infra/database/schema'
@@ -317,6 +318,7 @@ const listHistory = async (
       enrollmentEndedAt: enrollments.endedAt,
       behaviorName: behaviors.name,
       consequenceName: consequences.name,
+      randomEventName: randomEvents.name,
       powerName: powers.name,
       rewardName: rewards.name,
       itemId: ownedItems.itemId,
@@ -338,6 +340,13 @@ const listHistory = async (
       and(
         eq(consequences.id, ledgerEntries.sourceId),
         eq(ledgerEntries.type, 'hp_restore')
+      )
+    )
+    .leftJoin(
+      randomEvents,
+      and(
+        eq(randomEvents.id, ledgerEntries.sourceId),
+        eq(ledgerEntries.type, 'random_event')
       )
     )
     .leftJoin(

@@ -6,12 +6,14 @@ import {
   classes,
   consequences,
   powers,
+  randomEvents,
   rewards
 } from '@/infra/database/schema'
 
 import type { BehaviorFields } from './behavior-repo'
 import type { ConsequenceFields } from './consequence-repo'
 import type { PowerFields } from './power-repo'
+import type { RandomEventFields } from './random-event-repo'
 import type { RewardFields } from './reward-repo'
 
 type ClassDetails = { name: string; description: string | null }
@@ -89,6 +91,7 @@ const insert = async (
     consequences: ConsequenceFields[]
     powers: PowerFields[]
     rewards: RewardFields[]
+    randomEvents: RandomEventFields[]
   }
 ) =>
   database.transaction(async (transaction) => {
@@ -116,6 +119,12 @@ const insert = async (
     await transaction.insert(rewards).values(
       defaults.rewards.map((reward) => ({
         ...reward,
+        classId: schoolClass!.id
+      }))
+    )
+    await transaction.insert(randomEvents).values(
+      defaults.randomEvents.map((randomEvent) => ({
+        ...randomEvent,
         classId: schoolClass!.id
       }))
     )

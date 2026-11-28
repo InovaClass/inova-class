@@ -96,6 +96,14 @@ const listActiveIds = async (classId: string, studentIds: string[]) => {
   return active.map(({ id }) => id)
 }
 
+const listAllActiveIds = async (classId: string) => {
+  const active = await database
+    .select({ id: enrollments.id })
+    .from(enrollments)
+    .where(and(eq(enrollments.classId, classId), isNull(enrollments.endedAt)))
+  return active.map(({ id }) => id)
+}
+
 // Without the `endedAt` filter: the history of a student who left the class stays readable
 const findStudent = async (classId: string, studentId: string) => {
   const [student] = await database
@@ -167,6 +175,7 @@ export const enrollmentRepo = {
   findOfStudent,
   listEnrolledStudents,
   listActiveIds,
+  listAllActiveIds,
   findStudent,
   end,
   recordJoinAttempt,
