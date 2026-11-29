@@ -24,6 +24,9 @@ export type LeaderboardPlayer = {
 
 type LeaderboardProps = {
   title: string
+  // 3 when it sits under a heading of its own, such as the seasons on the teacher's ranking page
+  headingLevel?: 2 | 3
+  emptyTitle?: string
   players: LeaderboardPlayer[]
 }
 
@@ -71,79 +74,87 @@ const podiumOf = (position: number): Podium => {
   return 'default'
 }
 
-export const Leaderboard = ({ title, players }: LeaderboardProps) => (
-  <Card data-slot="leaderboard">
-    <CardHeader>
-      <CardTitle>
-        <h2 className="text-sm leading-relaxed">{title}</h2>
-      </CardTitle>
-    </CardHeader>
-    <CardContent className="flex flex-col gap-5">
-      {players.length === 0 ? (
-        <Empty className="p-0 md:p-0">
-          <EmptyHeader>
-            <EmptyTitle className="text-sm leading-relaxed">
-              Nenhum aluno na turma
-            </EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        // Tailwind's `list-style: none` makes Safari drop the list semantics
-        <ol role="list" className="flex flex-col gap-2">
-          {players.map((player) => {
-            const podium = podiumOf(player.position)
-            return (
-              <li
-                key={player.key}
-                className={playerItemVariants({
-                  podium,
-                  isCurrentPlayer: Boolean(player.isCurrentPlayer)
-                })}
-              >
-                <span
-                  aria-hidden="true"
-                  className={rankBadgeVariants({ podium })}
+export const Leaderboard = ({
+  title,
+  headingLevel = 2,
+  emptyTitle = 'Nenhum aluno na turma',
+  players
+}: LeaderboardProps) => {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3'
+  return (
+    <Card data-slot="leaderboard">
+      <CardHeader>
+        <CardTitle>
+          <Heading className="text-sm leading-relaxed">{title}</Heading>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-5">
+        {players.length === 0 ? (
+          <Empty className="p-0 md:p-0">
+            <EmptyHeader>
+              <EmptyTitle className="text-sm leading-relaxed">
+                {emptyTitle}
+              </EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          // Tailwind's `list-style: none` makes Safari drop the list semantics
+          <ol role="list" className="flex flex-col gap-2">
+            {players.map((player) => {
+              const podium = podiumOf(player.position)
+              return (
+                <li
+                  key={player.key}
+                  className={playerItemVariants({
+                    podium,
+                    isCurrentPlayer: Boolean(player.isCurrentPlayer)
+                  })}
                 >
-                  {player.position}
-                </span>
-                <span className="sr-only">{player.position}º lugar:</span>
-                {player.look !== undefined &&
-                  (player.look ? (
-                    <CharacterAvatar look={player.look} scale={1} still />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="size-16 shrink-0 border-2 border-dashed border-border"
-                    />
-                  ))}
-                <div className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
-                  <div className="flex flex-wrap items-center gap-4">
-                    <p className="text-xs leading-relaxed wrap-anywhere">
-                      {player.name}
-                    </p>
-                    {player.isCurrentPlayer && (
-                      <Badge className="text-xs">
-                        {player.currentPlayerLabel ?? 'Você'}
-                      </Badge>
+                  <span
+                    aria-hidden="true"
+                    className={rankBadgeVariants({ podium })}
+                  >
+                    {player.position}
+                  </span>
+                  <span className="sr-only">{player.position}º lugar:</span>
+                  {player.look !== undefined &&
+                    (player.look ? (
+                      <CharacterAvatar look={player.look} scale={1} still />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="size-16 shrink-0 border-2 border-dashed border-border"
+                      />
+                    ))}
+                  <div className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <p className="text-xs leading-relaxed wrap-anywhere">
+                        {player.name}
+                      </p>
+                      {player.isCurrentPlayer && (
+                        <Badge className="text-xs">
+                          {player.currentPlayerLabel ?? 'Você'}
+                        </Badge>
+                      )}
+                    </div>
+                    {player.detail && (
+                      <p className="text-xs leading-relaxed wrap-anywhere text-muted-foreground">
+                        {player.detail}
+                      </p>
                     )}
                   </div>
-                  {player.detail && (
-                    <p className="text-xs leading-relaxed wrap-anywhere text-muted-foreground">
-                      {player.detail}
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  {player.level !== undefined && (
-                    <LevelBadge level={player.level} />
-                  )}
-                  <p className="text-xs leading-relaxed">{player.xp} XP</p>
-                </div>
-              </li>
-            )
-          })}
-        </ol>
-      )}
-    </CardContent>
-  </Card>
-)
+                  <div className="flex items-center gap-2">
+                    {player.level !== undefined && (
+                      <LevelBadge level={player.level} />
+                    )}
+                    <p className="text-xs leading-relaxed">{player.xp} XP</p>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

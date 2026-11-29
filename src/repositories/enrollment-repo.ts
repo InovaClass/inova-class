@@ -68,6 +68,7 @@ const listEnrolledStudents = async (classId: string) =>
   database
     .selectDistinct({
       id: users.id,
+      enrollmentId: enrollments.id,
       name: users.name,
       email: users.email,
       username: users.username,

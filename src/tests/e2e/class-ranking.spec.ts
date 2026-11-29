@@ -5,7 +5,7 @@ import { JOIN_CODE_ALPHABET, JOIN_CODE_LENGTH } from '@/models/class/constants'
 import { createClass } from './classes'
 import { signUpStudent, signUpTeacher } from './sign-up'
 
-test('a student sees the ranking only after the teacher shows it', async ({
+test('a student sees the ranking only after the teacher shows it, season by season', async ({
   page: teacherPage,
   browser
 }) => {
@@ -53,6 +53,31 @@ test('a student sees the ranking only after the teacher shows it', async ({
   await expect(
     studentPage.getByRole('listitem').filter({ hasText: student.name })
   ).toContainText('Você')
+  await expect(
+    studentPage.getByRole('heading', { name: 'Ranking da temporada 1' })
+  ).toBeVisible()
+
+  await teacherPage
+    .getByRole('button', { name: 'Iniciar nova temporada' })
+    .click()
+  await teacherPage
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Iniciar temporada' })
+    .click()
+  await expect(teacherPage.getByText('Temporada 2 iniciada.')).toBeVisible()
+  await expect(
+    teacherPage.getByRole('heading', { name: 'Temporada 2', exact: true })
+  ).toBeVisible()
+  const ended = teacherPage
+    .getByRole('region', { name: 'Temporadas anteriores' })
+    .getByRole('listitem')
+    .filter({ hasText: student.name })
+  await expect(ended).toContainText('1º lugar')
+
+  await studentPage.reload()
+  await expect(
+    studentPage.getByRole('heading', { name: 'Ranking da temporada 2' })
+  ).toBeVisible()
 
   await studentContext.close()
 })

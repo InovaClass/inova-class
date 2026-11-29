@@ -4,6 +4,7 @@ import { lookOf } from '@/models/character/look'
 import { classNotFound } from '@/models/class/errors'
 import { classModel } from '@/models/class/model'
 import { levelOf, levelProgress } from '@/models/ledger/level'
+import { rankingSeasonModel } from '@/models/ranking-season/model'
 import { accountRepo } from '@/repositories/account-repo'
 import { classRepo } from '@/repositories/class-repo'
 import { enrollmentRepo } from '@/repositories/enrollment-repo'
@@ -138,18 +139,29 @@ const findOfStudent = async (studentId: string, classId: string) => {
   }
 }
 
+// By the XP of the current season, while the level comes from all the XP (#107)
 const listRanking = async (teacherId: string, classId: string) => {
   await requireOwnedClass(teacherId, classId)
-  const students = await enrollmentRepo.listEnrolledStudents(classId)
+  const { students } = await rankingSeasonModel.listCurrentStandings(classId)
   return rank(students).map(
-    ({ position, id, name, username, email, pending, xp, ...character }) => ({
+    ({
+      position,
+      id,
+      name,
+      username,
+      email,
+      pending,
+      xp,
+      totalXp,
+      ...character
+    }) => ({
       position,
       id,
       name,
       // Same rule as the roster: only a pending student's email is the teacher's to see
       detail: pending ? email : username,
       xp,
-      level: levelOf(xp),
+      level: levelOf(totalXp),
       look: lookOf(character)
     })
   )
@@ -161,15 +173,21 @@ const listRankingForStudent = async (studentId: string, classId: string) => {
     ? await enrollmentRepo.findOfStudent(studentId, classId)
     : undefined
   if (!enrollment?.rankingVisible) return
-  const students = await enrollmentRepo.listEnrolledStudents(classId)
-  return rank(students).map(({ position, id, name, xp, ...character }) => ({
-    position,
-    name,
-    xp,
-    level: levelOf(xp),
-    look: lookOf(character),
-    isCurrentStudent: id === studentId
-  }))
+  const { season, students } =
+    await rankingSeasonModel.listCurrentStandings(classId)
+  return {
+    seasonNumber: season.number,
+    players: rank(students).map(
+      ({ position, id, name, xp, totalXp, ...character }) => ({
+        position,
+        name,
+        xp,
+        level: levelOf(totalXp),
+        look: lookOf(character),
+        isCurrentStudent: id === studentId
+      })
+    )
+  }
 }
 
 const remove = async (

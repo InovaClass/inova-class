@@ -5,6 +5,7 @@ import { classNotFound } from '@/models/class/errors'
 import { classModel } from '@/models/class/model'
 import { studentNotInClass } from '@/models/enrollment/errors'
 import { levelOf } from '@/models/ledger/level'
+import { rankingSeasonModel } from '@/models/ranking-season/model'
 import { enrollmentRepo } from '@/repositories/enrollment-repo'
 import { teamRepo } from '@/repositories/team-repo'
 
@@ -83,9 +84,9 @@ const assign = async (
 const listRanking = async (teacherId: string, classId: string) => {
   const schoolClass = await classModel.findOwned(teacherId, classId)
   if (!schoolClass) throw classNotFound()
-  const [teams, students] = await Promise.all([
+  const [teams, { students }] = await Promise.all([
     teamRepo.listNamesOfClass(schoolClass.id),
-    enrollmentRepo.listEnrolledStudents(schoolClass.id)
+    rankingSeasonModel.listCurrentStandings(schoolClass.id)
   ])
   return rankTeams(teams, students)
 }
@@ -96,9 +97,9 @@ const listRankingForStudent = async (studentId: string, classId: string) => {
     ? await enrollmentRepo.findOfStudent(studentId, classId)
     : undefined
   if (!enrollment?.rankingVisible) return
-  const [teams, students] = await Promise.all([
+  const [teams, { students }] = await Promise.all([
     teamRepo.listNamesOfClass(classId),
-    enrollmentRepo.listEnrolledStudents(classId)
+    rankingSeasonModel.listCurrentStandings(classId)
   ])
   return rankTeams(teams, students).map(({ position, id, name, xp }) => ({
     position,
