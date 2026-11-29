@@ -49,6 +49,18 @@ export const ClassShell = ({
           Sortear evento do dia
         </Link>
         <Link
+          href={`/professor/turmas/${schoolClass.id}/alunos/sorteio`}
+          className={linkButtonVariants({ variant: 'outline' })}
+        >
+          Sortear aluno
+        </Link>
+        <Link
+          href={`/professor/turmas/${schoolClass.id}/cronometro`}
+          className={linkButtonVariants({ variant: 'outline' })}
+        >
+          Cronômetro
+        </Link>
+        <Link
           href={`/professor/turmas/${schoolClass.id}/comportamentos`}
           className={linkButtonVariants({ variant: 'outline' })}
         >

@@ -162,7 +162,18 @@ To see the error of a failed restore, open `/professor/turmas/arquivadas` in two
 8. **A:** click the speaker button next to "Sair": the icon shows it muted, and no sound plays. Reload: it stays muted. Click it again to turn the sound back on. **B:** the student's header has the same button, with its own choice per browser.
 9. Turn on "Reduce motion" in the system (or emulate `prefers-reduced-motion: reduce` in the browser's DevTools) and repeat the award and a draw: the numbers and the banner fade in and out without moving, the avatar stands still and the draw shows the result straight away.
 
-## 11. Class message board
+## 11. Student picker and timer
+
+1. **A:** on the class page, click "Sortear aluno", then "Sortear aluno" again. The names of the students go by in large type, slowing down, and stop on the one picked, which the page shows and announces. "Já sorteados" lists the student, with how many of the class were picked.
+2. **A:** with "Não repetir alunos já sorteados" checked, click "Sortear de novo" until every student was picked: no student comes up twice. The next pick says that everyone had been picked and starts a new round, and the list holds only that student.
+3. **A:** go back to the class page and return: the list is still there. Uncheck the option and reload: it stays unchecked, and a pick may repeat a student. Click "Recomeçar": the list is gone and the focus moves to "Sortear aluno". Close the tab, open the page in a new one: the list is empty.
+4. **A:** on a class without students, the page says so and links to "Convidar alunos".
+5. **A:** on the class page, click "Cronômetro". It shows `05:00`, with "5 min" selected under "Duração". Click "1 min", then "Iniciar": the time counts down and the button reads "Pausar". Click it: the time stops and the button reads "Continuar". Click "Reiniciar": it goes back to `01:00`.
+6. **A:** type `0` in "Outro tempo, em minutos" and click "Definir": it asks for a whole number from 1 to 99. Type `2` and click "Definir": it shows `02:00`.
+7. **A:** with the sound on, start a 1-minute countdown and switch to another tab. Come back after a minute: the time reads `00:00` in red, "Tempo esgotado!" shows and a sound played at the end.
+8. **A:** click "Tela cheia": the time takes the whole screen, with the buttons below it. "Sair da tela cheia" (or Esc) brings the page back. On a browser without the Fullscreen API (Safari on the iPhone) the button isn't shown.
+
+## 12. Class message board
 
 1. **A:** on the class page, click "Mural". It reads "Fechado: só você vê o mural." **B:** the class page has no "Mural", and `/aluno/turmas/<id>/mural` shows "Página não encontrada".
 2. **A:** click "Abrir mural": the text turns into "Aberto: ..." and the button into "Fechar mural". Click "Enviar" without text (it asks for the message), then post one: the field clears and the message shows on top with "Professor" and the date. A text with line breaks keeps them, and HTML or a link shows as plain text.
@@ -181,7 +192,7 @@ The discussion of an objective works with the board closed:
 12. **A:** edit the objective and clear the discussion checkbox: the mission page reads "A discussão está fechada. ..." instead of the composer, with the messages still listed. **B:** reload: "O professor fechou a discussão. Você ainda pode ler as mensagens." An objective whose discussion was never opened shows none.
 13. With more than 30 messages in two discussions of the same mission, "Carregar anteriores" in one adds its older messages and takes the other back to its latest 30: only one discussion is expanded at a time.
 
-## 12. Invite a student by email
+## 13. Invite a student by email
 
 Use a new private window for the invited student, since the invite signs them in.
 
@@ -191,7 +202,7 @@ Use a new private window for the invited student, since the invite signs them in
 4. **Private window:** the page shows the generated username. Set a password, accept the terms and click "Criar senha".
 5. **A:** reload the class page. Ana is now listed with the username.
 
-## 13. Sign-in and password
+## 14. Sign-in and password
 
 - **Sign-in:** sign out and go to `/entrar`. A student signs in with either the email or the username, and a teacher with the email. A wrong password shows the same message as an unknown account.
 - **Unverified email:** sign up without opening the link and try to sign in. It's rejected, Mailpit gets a new link and "Reenviar e-mail" appears below the form.
@@ -199,7 +210,7 @@ Use a new private window for the invited student, since the invite signs them in
 - **Password reset:** go to `/esqueci-a-senha`, click "Enviar link", open the link in Mailpit and set a new password.
 - **Pending student:** request a password reset for a student who hasn't accepted their invite. Mailpit gets a new invite instead of a reset link.
 
-## 14. Role areas
+## 15. Role areas
 
 - **B:** open `/professor`. You're sent back to `/aluno`.
 - **A:** open `/aluno`. You're sent back to `/professor`.
@@ -209,7 +220,7 @@ Use a new private window for the invited student, since the invite signs them in
 - Signed out, open `/professor` or `/aluno`. You're sent to `/entrar`.
 - Signed out, open `/`. The landing page shows how XP, HP and coins work and the three character classes, each with its color under the name; "Sou professor" and "Sou aluno" lead to their sign-up pages, "Entrar" to `/entrar`, and the footer links to the terms, the privacy policy and the credits. Signed in, `/` sends you to your dashboard.
 
-## 15. Delete an account
+## 16. Delete an account
 
 Do this last, or with accounts created only for it (`pnpm db:seed:users 1 1`), since nothing comes back.
 
@@ -218,11 +229,11 @@ Do this last, or with accounts created only for it (`pnpm db:seed:users 1 1`), s
 - **A:** click "Minha conta". The text counts the classes (archived ones too) and the students in them. Confirming with the password deletes the classes, and every student who joined them keeps the account, without those classes. A student A invited who never accepted the invite, and who isn't in another teacher's class, is deleted too.
 - With Google sign-in on, an account created with Google has no password: "Excluir conta" opens a confirmation instead. More than 24 hours after signing in, it asks to sign in again.
 
-## 16. Credits
+## 17. Credits
 
 - Open `/creditos` (also linked from the "Arte" section of `/termos`). Under "Personagens", three characters, a warrior, a mage and a healer, stand still in their first idle frame, and every LPC asset is listed below them with its authors, licenses and links. "Efeitos sonoros" credits jsfxr and the CC0 license of the sounds.
 - Turn on reduced motion in the system (or emulate `prefers-reduced-motion` in the browser's dev tools) and reload. The three characters stand still.
 
-## 17. Stop
+## 18. Stop
 
 Press `Ctrl+C` in the terminal to stop the app. The containers keep running; `pnpm services:stop` stops them and keeps the data, so the same accounts work next time.

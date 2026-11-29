@@ -62,6 +62,17 @@ const EFFECTS = {
     p_env_sustain: 0.25,
     p_env_punch: 0.5,
     p_env_decay: 0.4
+  },
+  'timer-end': {
+    wave_type: SQUARE,
+    p_duty: 0.5,
+    p_base_freq: 0.5,
+    p_repeat_speed: 0.6,
+    p_arp_speed: 0.45,
+    p_arp_mod: -0.3,
+    p_env_sustain: 0.45,
+    p_env_punch: 0.2,
+    p_env_decay: 0.35
   }
 } satisfies Record<string, Partial<SynthDefinition>>
 

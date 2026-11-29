@@ -159,7 +159,7 @@ The full conventions live in [`AGENTS.md`](./AGENTS.md), and the step-by-step fl
 - **Avatar:** LPC pixel art imported by `pnpm sprites:import` into `public/sprites/lpc/`, recolored at import time, with the generated manifest in `src/models/avatar/manifest.ts`, and stacked and animated with CSS by `CharacterAvatar`. Every asset is credited at `/creditos`.
 - **Mission maps:** backgrounds composed from LPC terrain tiles by the same `pnpm sprites:import` into `public/sprites/maps/`, with the generated manifest in `src/models/mission/map-manifest.ts`, also credited at `/creditos`.
 - **Gameplay animations** with [Motion](https://motion.dev): the class screens compare the stats of each render with the ones before (`useStatChanges`) and animate the avatar, the floating numbers, the level-up and the draw roulette, all of them reduced under `prefers-reduced-motion`.
-- **Sound effects:** chiptune sounds synthesized with jsfxr by `pnpm sounds:generate` into `public/sounds/` (CC0, credited at `/creditos`), played on XP, HP, level and coin changes and on the draw result, and muted per browser from the header.
+- **Sound effects:** chiptune sounds synthesized with jsfxr by `pnpm sounds:generate` into `public/sounds/` (CC0, credited at `/creditos`), played on XP, HP, level and coin changes on the draw result and at the end of the timer, and muted per browser from the header.
 - **Dark mode** follows the system preference (`prefers-color-scheme`).
 - Links that look like buttons stay `<a>`/`Link` elements styled with `buttonVariants(...)` (or `linkButtonVariants(...)` from `ui/8bit/button`), never rendered through `Button`.
 
