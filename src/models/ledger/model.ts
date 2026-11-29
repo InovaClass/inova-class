@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { HP_MAX, type LedgerEntryType } from '@/constants/game'
+import { BOSS_WRONG_ANSWER_DAMAGE } from '@/models/boss-battle-session/constants'
 import { classNotFound } from '@/models/class/errors'
 import { classModel } from '@/models/class/model'
 import { classEventModel } from '@/models/class-event/model'
@@ -44,11 +45,13 @@ const isId = (id: string) => z.uuid().safeParse(id).success
 const announce = (classId: string) => classEventModel.publish(classId, 'ledger')
 
 // A purchase, a power or an HP restore has a flow of its own (#17, #20, #21, #32), and a level
-// bonus or a late penalty only leaves together with its entry
+// bonus or a late penalty only leaves together with its entry. A wrong answer in a boss battle was
+// seen by the whole class when the answer was revealed (#105)
 const REVERSIBLE_TYPES: Set<LedgerEntryType> = new Set([
   'behavior',
   'random_event',
-  'quest_reward'
+  'quest_reward',
+  'boss_reward'
 ])
 
 const canReverse = (type: LedgerEntryType, enrollmentEndedAt: Date | null) =>
@@ -348,6 +351,68 @@ const payQuestBatch = async (
   await Promise.all(recorded.classIds.map((classId) => announce(classId)))
 }
 
+export type BossRound = {
+  battleId: string
+  createdById: string
+  wrongEnrollmentIds: string[]
+  reward?: { enrollmentIds: string[]; xp: number; coins: number }
+}
+
+// A student already without HP has nothing to lose, so a wrong answer adds no entry
+const planBossDamage = (battleId: string, createdById: string) => {
+  const plan = planEntry({
+    type: 'boss_damage',
+    xpDelta: 0,
+    hpDelta: -BOSS_WRONG_ANSWER_DAMAGE,
+    coinDelta: 0,
+    sourceId: battleId,
+    createdById,
+    requireCoins: false
+  })
+  return (balances: Balances) => (balances.hp > 0 ? plan(balances) : undefined)
+}
+
+// `claim` locks the battle session and settles the question in the same transaction as the entries:
+// the damage of the wrong answers and, when the boss falls, the reward, each a batch of its own
+const settleBossRound = async <Claimed extends { round: BossRound }>(
+  claim: (transaction: Transaction) => Promise<Claimed>
+) => {
+  const recorded = await ledgerRepo.recordBatches(
+    async (transaction) => {
+      const claimed = await claim(transaction)
+      const { battleId, createdById, wrongEnrollmentIds, reward } =
+        claimed.round
+      const damage = planBossDamage(battleId, createdById)
+      const batches = [
+        {
+          batchId: crypto.randomUUID(),
+          plans: new Map(wrongEnrollmentIds.map((id) => [id, damage]))
+        }
+      ]
+      if (reward) {
+        const rewardPlan = planEntry({
+          type: 'boss_reward',
+          xpDelta: reward.xp,
+          hpDelta: 0,
+          coinDelta: reward.coins,
+          sourceId: battleId,
+          createdById,
+          requireCoins: false
+        })
+        batches.push({
+          batchId: crypto.randomUUID(),
+          plans: new Map(reward.enrollmentIds.map((id) => [id, rewardPlan]))
+        })
+      }
+      return { batches, claimed }
+    },
+    { planTeamDamage }
+  )
+  if (!recorded) throw studentNotInClass()
+  await Promise.all(recorded.classIds.map((classId) => announce(classId)))
+  return recorded.claimed
+}
+
 const planReversals =
   (createdById: string) => (balances: Balances, entries: RecordedEntry[]) => {
     const { applied, balances: next } = applyReversals(balances, entries)
@@ -522,6 +587,7 @@ const listStudentHistory = async (
       rewardName: entry.rewardName,
       itemName: entry.itemName,
       objectiveName: entry.objectiveName,
+      bossBattleName: entry.bossBattleName,
       fallenStudentName: entry.fallenStudentName,
       derivedEntries: entry.derivedEntries,
       reversals: entry.reversals
@@ -539,6 +605,7 @@ export const ledgerModel = {
   refundReward,
   payQuest,
   payQuestBatch,
+  settleBossRound,
   reverseBatch,
   reverseEntry,
   listHistory,

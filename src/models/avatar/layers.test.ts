@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { avatarLayers, type AvatarLook } from './layers'
+import { avatarLayers, type AvatarLook, bossLayers } from './layers'
 import { AVATAR_MANIFEST } from './manifest'
 
 const look: AvatarLook = {
@@ -72,5 +72,13 @@ describe('avatarLayers', () => {
     expect(() =>
       avatarLayers({ ...look, outfitColor: 'gold' } as unknown as AvatarLook)
     ).toThrow('No avatar layers for outfit:mage:female:gold')
+  })
+})
+
+describe('bossLayers', () => {
+  test('stacks the layers from back to front', () => {
+    const zPositions = bossLayers().map(({ zPos }) => zPos)
+
+    expect(zPositions).toEqual(zPositions.toSorted((a, b) => a - b))
   })
 })
