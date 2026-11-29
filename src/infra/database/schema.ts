@@ -15,6 +15,8 @@ import {
 } from 'drizzle-orm/pg-core'
 
 import {
+  BOSS_QUESTION_OPTIONS_MAX,
+  BOSS_QUESTION_OPTIONS_MIN,
   DEFAULT_MISSION_MAP,
   HP_MAX,
   LEDGER_ENTRY_TYPES,
@@ -329,6 +331,62 @@ export const objectives = snakeCase.table(
     check(
       'objectives_due_on_check',
       sql`${table.dueOn} is not null or (${table.latePenaltyCoins} = 0 and ${table.latePenaltyHp} = 0)`
+    )
+  ]
+)
+
+// Removing one sets `removedAt`, as on behaviors, since the battle sessions and their ledger entries
+// will point to it (#105). Each right answer takes 1 of `bossHp`
+export const bossBattles = snakeCase.table(
+  'boss_battles',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    classId: uuid()
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    description: text(),
+    bossHp: integer().notNull(),
+    xp: integer().notNull(),
+    coins: integer().notNull(),
+    removedAt: timestamp({ withTimezone: true }),
+    ...timestamps
+  },
+  (table) => [
+    index().on(table.classId),
+    check('boss_battles_boss_hp_check', sql`${table.bossHp} > 0`),
+    check(
+      'boss_battles_reward_check',
+      sql`${table.xp} >= 0 and ${table.coins} >= 0 and ${table.xp} + ${table.coins} > 0`
+    )
+  ]
+)
+
+// The options are an array rather than rows, since an answer only needs the index of the one it
+// picked. `position` follows the rules of `objectives.position`
+export const bossQuestions = snakeCase.table(
+  'boss_questions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    battleId: uuid()
+      .notNull()
+      .references(() => bossBattles.id, { onDelete: 'cascade' }),
+    position: integer().notNull(),
+    statement: text().notNull(),
+    options: text().array().notNull(),
+    correctOption: integer().notNull(),
+    removedAt: timestamp({ withTimezone: true }),
+    ...timestamps
+  },
+  (table) => [
+    index().on(table.battleId, table.position),
+    check(
+      'boss_questions_options_check',
+      sql`cardinality(${table.options}) between ${sql.raw(String(BOSS_QUESTION_OPTIONS_MIN))} and ${sql.raw(String(BOSS_QUESTION_OPTIONS_MAX))}`
+    ),
+    check(
+      'boss_questions_correct_option_check',
+      sql`${table.correctOption} >= 0 and ${table.correctOption} < cardinality(${table.options})`
     )
   ]
 )

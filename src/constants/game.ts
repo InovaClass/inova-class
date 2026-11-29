@@ -3,6 +3,10 @@ export const HP_MAX = 50
 // A map of the catalog in `src/models/mission/maps.ts`, here since the database default uses it too
 export const DEFAULT_MISSION_MAP = 'forest'
 
+// Here since the check constraint of `boss_questions` uses them too
+export const BOSS_QUESTION_OPTIONS_MIN = 2
+export const BOSS_QUESTION_OPTIONS_MAX = 4
+
 export const LEDGER_ENTRY_TYPES = [
   'behavior',
   'level_bonus',

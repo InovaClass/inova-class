@@ -1,5 +1,7 @@
 import { HP_MAX } from '@/constants/game'
 import { behaviorModel } from '@/models/behavior/model'
+import { bossBattleModel } from '@/models/boss-battle/model'
+import type { BossQuestionInput } from '@/models/boss-battle/schema'
 import { classModel } from '@/models/class/model'
 import { enrollmentModel } from '@/models/enrollment/model'
 import type { MissionMapId } from '@/models/mission/maps'
@@ -143,6 +145,44 @@ const createMission = async (
   return { name, id: mission.id, objectiveIds }
 }
 
+const SEED_BOSS_QUESTIONS = [
+  {
+    statement: 'Quanto é 7 × 8?',
+    options: ['54', '56', '58', '64'],
+    correctOption: '1'
+  },
+  {
+    statement: 'Qual é o maior planeta do Sistema Solar?',
+    options: ['Saturno', 'Terra', 'Júpiter', ''],
+    correctOption: '2'
+  },
+  {
+    statement: 'A água ferve a 100 °C ao nível do mar.',
+    options: ['Verdadeiro', 'Falso', '', ''],
+    correctOption: '0'
+  }
+] satisfies BossQuestionInput[]
+
+const createBossBattle = async (teacher: SeedUser, schoolClass: SeedClass) => {
+  const name = 'O dragão do conhecimento'
+  const battle = await bossBattleModel.create(teacher.id, schoolClass.id, {
+    name,
+    description: 'Cada resposta certa enfraquece o dragão.',
+    bossHp: '10',
+    xp: '40',
+    coins: '10'
+  })
+  for (const question of SEED_BOSS_QUESTIONS) {
+    await bossBattleModel.createQuestion(
+      teacher.id,
+      schoolClass.id,
+      battle.id,
+      question
+    )
+  }
+  return { name, questionCount: SEED_BOSS_QUESTIONS.length }
+}
+
 const submitObjective = async (
   student: SeedUser,
   schoolClass: SeedClass,
@@ -253,6 +293,8 @@ await runOnLocalDatabase(async () => {
     publishedMission,
     missionStudents
   )
+
+  const bossBattle = await createBossBattle(firstTeacher, fullClass)
 
   const second = await createClass(firstTeacher)
   await enroll(second, students.slice(8, 10))
@@ -369,6 +411,17 @@ await runOnLocalDatabase(async () => {
         rows: [
           [publishedMission.name, fullClass.name, 'Publicada, com 3 objetivos'],
           [draftMission.name, fullClass.name, 'Rascunho, com 1 objetivo']
+        ]
+      },
+      {
+        title: 'Batalhas',
+        header: ['Batalha', 'Turma', 'Situação'],
+        rows: [
+          [
+            bossBattle.name,
+            fullClass.name,
+            `${bossBattle.questionCount} perguntas`
+          ]
         ]
       },
       {
