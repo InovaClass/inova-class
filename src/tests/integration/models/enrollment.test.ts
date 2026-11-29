@@ -349,6 +349,7 @@ describe('enrollmentModel', () => {
         email: undefined,
         deletable: false,
         muted: false,
+        teamId: null,
         hp: HP_MAX,
         coins: 0,
         progress: { level: 1, current: 0, max: 100 },

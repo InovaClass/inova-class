@@ -14,10 +14,12 @@ export type LeaderboardPlayer = {
   position: number
   name: string
   detail?: string | null
-  level: number
+  // Left out for a team, which has no avatar or level of its own
+  level?: number
   xp: number
-  look: AvatarLook | null
+  look?: AvatarLook | null
   isCurrentPlayer?: boolean
+  currentPlayerLabel?: string
 }
 
 type LeaderboardProps = {
@@ -105,21 +107,24 @@ export const Leaderboard = ({ title, players }: LeaderboardProps) => (
                   {player.position}
                 </span>
                 <span className="sr-only">{player.position}º lugar:</span>
-                {player.look ? (
-                  <CharacterAvatar look={player.look} scale={1} still />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="size-16 shrink-0 border-2 border-dashed border-border"
-                  />
-                )}
+                {player.look !== undefined &&
+                  (player.look ? (
+                    <CharacterAvatar look={player.look} scale={1} still />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="size-16 shrink-0 border-2 border-dashed border-border"
+                    />
+                  ))}
                 <div className="flex min-w-0 flex-1 basis-40 flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-4">
                     <p className="text-xs leading-relaxed wrap-anywhere">
                       {player.name}
                     </p>
                     {player.isCurrentPlayer && (
-                      <Badge className="text-xs">Você</Badge>
+                      <Badge className="text-xs">
+                        {player.currentPlayerLabel ?? 'Você'}
+                      </Badge>
                     )}
                   </div>
                   {player.detail && (
@@ -129,7 +134,9 @@ export const Leaderboard = ({ title, players }: LeaderboardProps) => (
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <LevelBadge level={player.level} />
+                  {player.level !== undefined && (
+                    <LevelBadge level={player.level} />
+                  )}
                   <p className="text-xs leading-relaxed">{player.xp} XP</p>
                 </div>
               </li>

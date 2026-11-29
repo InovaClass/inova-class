@@ -51,6 +51,7 @@ const findOfStudent = async (studentId: string, classId: string) => {
       rankingVisible: classes.rankingVisible,
       chatEnabled: classes.chatEnabled,
       chatMutedAt: enrollments.chatMutedAt,
+      teamId: enrollments.teamId,
       xp: enrollments.xp,
       hp: enrollments.hp,
       coins: enrollments.coins,
@@ -74,6 +75,7 @@ const listEnrolledStudents = async (classId: string) =>
       hp: enrollments.hp,
       coins: enrollments.coins,
       chatMutedAt: enrollments.chatMutedAt,
+      teamId: enrollments.teamId,
       ...characterColumns,
       pending: sql<boolean>`${accounts.id} is null`
     })
@@ -115,12 +117,13 @@ const findStudent = async (classId: string, studentId: string) => {
 }
 
 // The pending power requests are refused in the same transaction, so a student who comes back
-// doesn't find coins still held by them (#20)
+// doesn't find coins still held by them (#20). The student also leaves the team, so one who comes
+// back isn't in a team the teacher may have rearranged (#103)
 const end = async (classId: string, studentId: string, endedById: string) =>
   database.transaction(async (transaction) => {
     const [enrollment] = await transaction
       .update(enrollments)
-      .set({ endedAt: new Date() })
+      .set({ endedAt: new Date(), teamId: null })
       .where(
         and(
           eq(enrollments.classId, classId),

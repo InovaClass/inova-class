@@ -34,6 +34,7 @@ import {
   type LedgerEntryInput,
   ledgerEntrySchema
 } from './schema'
+import { planTeamDamage } from './team-damage'
 
 type ParsedEntry = Omit<z.output<typeof ledgerEntrySchema>, 'enrollmentId'>
 
@@ -79,7 +80,9 @@ const planEntry =
 
 const record = async (input: LedgerEntryInput) => {
   const { enrollmentId, ...entry } = ledgerEntrySchema.parse(input)
-  const recorded = await ledgerRepo.record(enrollmentId, planEntry(entry))
+  const recorded = await ledgerRepo.record(enrollmentId, planEntry(entry), {
+    planTeamDamage
+  })
   if (!recorded) throw studentNotInClass()
   await announce(recorded.classId)
   return { ...recorded, level: levelOf(recorded.balances.xp) }
@@ -98,7 +101,7 @@ const recordBatch = async (
       return [enrollmentId, planEntry(entry)]
     })
   )
-  const recorded = await ledgerRepo.recordBatch(plans)
+  const recorded = await ledgerRepo.recordBatch(plans, { planTeamDamage })
   if (!recorded) throw studentNotInClass()
   await Promise.all(recorded.classIds.map((classId) => announce(classId)))
   return recorded.batchId
@@ -120,10 +123,14 @@ const restoreFallen = async (
     createdById
   })
   const plan = planEntry(entry)
-  const recorded = await ledgerRepo.record(id, (balances) => {
-    if (balances.hp > 0) throw studentNotFallen()
-    return plan(balances)
-  })
+  const recorded = await ledgerRepo.record(
+    id,
+    (balances) => {
+      if (balances.hp > 0) throw studentNotFallen()
+      return plan(balances)
+    },
+    { planTeamDamage }
+  )
   if (!recorded) throw studentNotInClass()
   await announce(recorded.classId)
 }
@@ -156,7 +163,7 @@ const spendOnPower = async (
       if (balances.coins < cost) throw studentLacksCoins()
       return plan(balances)
     },
-    confirm
+    { planTeamDamage, afterWrite: confirm }
   )
   if (!recorded) throw studentNotInClass()
   await announce(recorded.classId)
@@ -193,7 +200,7 @@ const spendOnReward = async (
       const price = await claim(transaction, balances)
       return planEntry({ ...entry, coinDelta: -price })(balances)
     },
-    confirm
+    { planTeamDamage, afterWrite: confirm }
   )
   if (!recorded) throw studentNotInClass()
   await announce(recorded.classId)
@@ -227,7 +234,7 @@ const spendOnItem = async (
       const price = await claim(transaction, balances)
       return planEntry({ ...entry, coinDelta: -price })(balances)
     },
-    confirm
+    { planTeamDamage, afterWrite: confirm }
   )
   if (!recorded) throw studentNotInClass()
   await announce(recorded.classId)
@@ -253,7 +260,10 @@ const refundReward = async (
     sourceId: rewardId,
     createdById
   })
-  const recorded = await ledgerRepo.record(id, planEntry(entry), confirm)
+  const recorded = await ledgerRepo.record(id, planEntry(entry), {
+    planTeamDamage,
+    afterWrite: confirm
+  })
   if (!recorded) throw studentNotInClass()
   await announce(recorded.classId)
 }
@@ -311,7 +321,7 @@ const payQuest = async (
   const recorded = await ledgerRepo.record(
     enrollmentId,
     planQuest(payment, penalty),
-    confirm
+    { planTeamDamage, afterWrite: confirm }
   )
   if (!recorded) throw studentNotInClass()
   await announce(recorded.classId)
@@ -332,7 +342,7 @@ const payQuestBatch = async (
   const plan = planQuest(payment)
   const recorded = await ledgerRepo.recordBatch(
     new Map(enrollmentIds.map((id) => [id, plan])),
-    confirm
+    { planTeamDamage, afterWrite: confirm }
   )
   if (!recorded) throw studentNotInClass()
   await Promise.all(recorded.classIds.map((classId) => announce(classId)))
@@ -353,6 +363,11 @@ const planReversals =
     }
   }
 
+const BATCH_DERIVED_TYPES: Set<LedgerEntryType> = new Set([
+  'level_bonus',
+  'team_damage'
+])
+
 // The type keeps one flow from undoing the batch of another
 const reverseBatch = async (
   classId: string,
@@ -368,7 +383,9 @@ const reverseBatch = async (
       // Only an award or a random event is undone as a batch: a completed objective is reversed per
       // student from the history, which also returns the submission
       if (
-        entries.some(({ type }) => type !== batchType && type !== 'level_bonus')
+        entries.some(
+          ({ type }) => !BATCH_DERIVED_TYPES.has(type) && type !== batchType
+        )
       ) {
         throw batchNotFound()
       }
@@ -389,25 +406,19 @@ const reverseEntry = async (
   if (!schoolClass) throw classNotFound()
   if (!isId(entryId)) throw entryNotFound()
 
-  const plan = planReversals(teacherId)
   let reversedType: LedgerEntryType | undefined
-  const result = await ledgerRepo.reverseEntry(
-    schoolClass.id,
-    entryId,
-    (balances, entries, { endedAt }) => {
-      const target = entries.find(({ id }) => id === entryId)
-      if (!target || !canReverse(target.type, endedAt)) {
-        throw entryNotReversible()
-      }
+  const result = await ledgerRepo.reverseEntry(schoolClass.id, entryId, {
+    check: (target, { endedAt }) => {
+      if (!canReverse(target.type, endedAt)) throw entryNotReversible()
       reversedType = target.type
-      return plan(balances, entries)
     },
+    plan: planReversals(teacherId),
     // The objective goes back to the student, who can send it again
-    async (transaction) => {
+    afterWrite: async (transaction) => {
       if (reversedType !== 'quest_reward') return
       await objectiveSubmissionRepo.returnPaid(transaction, entryId, teacherId)
     }
-  )
+  })
   if (result === 'not_found') throw entryNotFound()
   if (result === 'already_reversed') throw entryAlreadyReversed()
   await announce(schoolClass.id)
@@ -511,6 +522,7 @@ const listStudentHistory = async (
       rewardName: entry.rewardName,
       itemName: entry.itemName,
       objectiveName: entry.objectiveName,
+      fallenStudentName: entry.fallenStudentName,
       derivedEntries: entry.derivedEntries,
       reversals: entry.reversals
     }))

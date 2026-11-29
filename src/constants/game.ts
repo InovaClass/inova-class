@@ -14,6 +14,7 @@ export const LEDGER_ENTRY_TYPES = [
   'quest_reward',
   'quest_penalty',
   'random_event',
+  'team_damage',
   'reversal'
 ] as const
 

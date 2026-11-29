@@ -121,6 +121,20 @@ export const classes = snakeCase.table(
   (table) => [index().on(table.teacherId)]
 )
 
+// Only a name: the members are the enrollments that point to it (#103)
+export const teams = snakeCase.table(
+  'teams',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    classId: uuid()
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    ...timestamps
+  },
+  (table) => [index().on(table.classId)]
+)
+
 export const enrollments = snakeCase.table(
   'enrollments',
   {
@@ -147,10 +161,14 @@ export const enrollments = snakeCase.table(
     equippedItems: text().array().notNull().default([]),
     // A muted student still reads the class board, but can't post to it (#99)
     chatMutedAt: timestamp({ withTimezone: true }),
+    teamId: uuid().references((): AnyPgColumn => teams.id, {
+      onDelete: 'set null'
+    }),
     ...timestamps
   },
   (table) => [
     unique().on(table.studentId, table.classId),
+    index().on(table.teamId),
     // `hair_style` stays out: an empty one is a character without hair
     check(
       'enrollments_character_check',
@@ -328,11 +346,13 @@ export const ledgerEntries = snakeCase.table(
     xpDelta: integer().notNull(),
     hpDelta: integer().notNull(),
     coinDelta: integer().notNull(),
-    // No foreign key, since it points to a behavior, consequence, power, reward, owned item, objective or
-    // random event depending on `type`
+    // No foreign key, since it points to a behavior, consequence, power, reward, owned item, objective,
+    // random event or the enrollment of the teammate who fell, depending on `type`
     sourceId: uuid(),
+    // Not a cascade: a `team_damage` entry belongs to a teammate, whose balances keep the damage when
+    // the account of the student who fell is deleted (#103)
     parentEntryId: uuid().references((): AnyPgColumn => ledgerEntries.id, {
-      onDelete: 'cascade'
+      onDelete: 'set null'
     }),
     // Groups the entries of one award to several students, so they're undone together
     batchId: uuid(),

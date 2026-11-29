@@ -89,6 +89,7 @@ const listRoster = async (teacherId: string, classId: string) => {
           hp,
           coins,
           chatMutedAt,
+          teamId,
           ...character
         }) => ({
           id,
@@ -98,6 +99,7 @@ const listRoster = async (teacherId: string, classId: string) => {
           muted: chatMutedAt !== null,
           email: pending ? email : undefined,
           deletable: deletableIds.has(id),
+          teamId,
           hp,
           coins,
           progress: levelProgress(xp),

@@ -13,6 +13,7 @@ import type { CharacterClassInput } from '@/models/character/schema'
 import { classModel } from '@/models/class/model'
 import { enrollmentModel } from '@/models/enrollment/model'
 import { messageModel } from '@/models/message/model'
+import { teamModel } from '@/models/team/model'
 
 export const archiveClass = async (classId: string): Promise<FormState> =>
   formAction({}, async () => {
@@ -129,5 +130,22 @@ export const setStudentMuted = async (
       muted
         ? 'Aluno silenciado nas mensagens da turma.'
         : 'Aluno reativado nas mensagens da turma.'
+    )
+  })
+
+// `null` takes the student out of their team
+export const changeTeam = async (
+  classId: string,
+  studentId: string,
+  teamId: string | null
+): Promise<FormState> =>
+  formAction({}, async () => {
+    const { user } = await requireRole('teacher')
+    const team = await teamModel.assign(user.id, classId, studentId, teamId)
+    revalidatePath('/professor', 'layout')
+    return formSuccess(
+      team
+        ? `Aluno movido para a equipe ${team.name}.`
+        : 'Aluno retirado da equipe.'
     )
   })

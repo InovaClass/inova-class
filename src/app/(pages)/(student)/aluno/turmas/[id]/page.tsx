@@ -20,6 +20,7 @@ import { equipItem } from '@/models/item/rules'
 import { objectiveSubmissionModel } from '@/models/objective-submission/model'
 import { powerRequestModel } from '@/models/power-request/model'
 import { rewardOrderModel } from '@/models/reward-order/model'
+import { teamModel } from '@/models/team/model'
 
 import {
   cancelPowerRequest,
@@ -34,6 +35,7 @@ import { CharacterForm } from './_components/character-form'
 import { ItemShop } from './_components/item-shop'
 import { PowerList } from './_components/power-list'
 import { RewardShop } from './_components/reward-shop'
+import { TeamPanel } from './_components/team-panel'
 
 export const metadata: Metadata = { title: 'Turma' }
 
@@ -61,15 +63,20 @@ const StudentClassPage = async ({
   if (!enrollment) notFound()
   const { className, rankingVisible, chatEnabled, look, progress, hp, coins } =
     enrollment
-  const [missions, powers, items, shop, ranking] = await Promise.all([
-    objectiveSubmissionModel.listMissionsForStudent(user.id, classId),
-    look ? powerRequestModel.listForStudent(user.id, classId) : undefined,
-    look ? itemModel.listForStudent(user.id, classId) : undefined,
-    rewardOrderModel.listForStudent(user.id, classId),
-    rankingVisible
-      ? enrollmentModel.listRankingForStudent(user.id, classId)
-      : undefined
-  ])
+  const [missions, powers, items, shop, ranking, team, teamRanking] =
+    await Promise.all([
+      objectiveSubmissionModel.listMissionsForStudent(user.id, classId),
+      look ? powerRequestModel.listForStudent(user.id, classId) : undefined,
+      look ? itemModel.listForStudent(user.id, classId) : undefined,
+      rewardOrderModel.listForStudent(user.id, classId),
+      rankingVisible
+        ? enrollmentModel.listRankingForStudent(user.id, classId)
+        : undefined,
+      teamModel.findForStudent(user.id, classId),
+      rankingVisible
+        ? teamModel.listRankingForStudent(user.id, classId)
+        : undefined
+    ])
 
   return (
     <>
@@ -85,6 +92,7 @@ const StudentClassPage = async ({
       </Link>
       <h1 className="text-sm leading-relaxed wrap-anywhere">{className}</h1>
       <StudentStats look={look} progress={progress} hp={hp} coins={coins} />
+      {team && <TeamPanel name={team.name} teammates={team.teammates} />}
       {/* The frame is drawn outside the links, so the row needs room for it */}
       <div className="flex flex-wrap gap-6 p-1.5">
         <Link
@@ -203,6 +211,19 @@ const StudentClassPage = async ({
             xp: student.xp,
             look: student.look,
             isCurrentPlayer: student.isCurrentStudent
+          }))}
+        />
+      )}
+      {teamRanking && teamRanking.length > 0 && (
+        <Leaderboard
+          title="Ranking das equipes"
+          players={teamRanking.map((teamRow, index) => ({
+            key: String(index),
+            position: teamRow.position,
+            name: teamRow.name,
+            xp: teamRow.xp,
+            isCurrentPlayer: teamRow.isCurrentTeam,
+            currentPlayerLabel: 'Sua equipe'
           }))}
         />
       )}

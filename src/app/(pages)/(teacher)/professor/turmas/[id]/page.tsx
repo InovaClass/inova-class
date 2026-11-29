@@ -12,10 +12,12 @@ import { enrollmentModel } from '@/models/enrollment/model'
 import { objectiveSubmissionModel } from '@/models/objective-submission/model'
 import { powerRequestModel } from '@/models/power-request/model'
 import { rewardOrderModel } from '@/models/reward-order/model'
+import { teamModel } from '@/models/team/model'
 
 import {
   awardBehavior,
   changeCharacterClass,
+  changeTeam,
   deleteStudentAccount,
   regenerateJoinCode,
   removeStudent,
@@ -39,13 +41,15 @@ const ClassPage = async ({ params }: PageProps<'/professor/turmas/[id]'>) => {
     behaviors,
     pendingRequests,
     pendingOrders,
-    pendingSubmissions
+    pendingSubmissions,
+    teams
   ] = await Promise.all([
     enrollmentModel.listRoster(user.id, classId),
     behaviorModel.list(user.id, classId),
     powerRequestModel.countPending(user.id, classId),
     rewardOrderModel.countPending(user.id, classId),
-    objectiveSubmissionModel.countPending(user.id, classId)
+    objectiveSubmissionModel.countPending(user.id, classId),
+    teamModel.list(user.id, classId)
   ])
 
   return (
@@ -70,12 +74,14 @@ const ClassPage = async ({ params }: PageProps<'/professor/turmas/[id]'>) => {
           classId={classId}
           students={students}
           behaviors={behaviors}
+          teams={teams.map(({ id, name }) => ({ id, name }))}
           awardAction={awardBehavior.bind(null, classId)}
           undoAction={undoAward.bind(null, classId)}
           removeAction={removeStudent.bind(null, classId)}
           deleteAccountAction={deleteStudentAccount.bind(null, classId)}
           changeCharacterClassAction={changeCharacterClass.bind(null, classId)}
           muteAction={setStudentMuted.bind(null, classId)}
+          changeTeamAction={changeTeam.bind(null, classId)}
         />
       </ToastProvider>
       {/* The frame is drawn outside the link, so it needs room for it */}

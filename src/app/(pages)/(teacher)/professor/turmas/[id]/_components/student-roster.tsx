@@ -34,6 +34,7 @@ import {
   type BehaviorOption
 } from './award-behavior-dialog'
 import { ChangeCharacterClassDialog } from './change-character-class-dialog'
+import { ChangeTeamDialog } from './change-team-dialog'
 
 type StudentRosterProps = {
   classId: string
@@ -45,12 +46,14 @@ type StudentRosterProps = {
     email?: string
     deletable: boolean
     muted: boolean
+    teamId: string | null
     hp: number
     coins: number
     progress: { level: number; current: number; max: number }
     look: AvatarLook | null
   }[]
   behaviors: BehaviorOption[]
+  teams: { id: string; name: string }[]
   awardAction: (
     behaviorId: string,
     studentIds: string[]
@@ -63,6 +66,10 @@ type StudentRosterProps = {
     input: { characterClass: CharacterClass }
   ) => Promise<FormState>
   muteAction: (studentId: string, muted: boolean) => Promise<FormState>
+  changeTeamAction: (
+    studentId: string,
+    teamId: string | null
+  ) => Promise<FormState>
 }
 
 const IDLE_STATE: FormState = { status: 'idle' }
@@ -74,12 +81,14 @@ export const StudentRoster = ({
   classId,
   students,
   behaviors,
+  teams,
   awardAction,
   undoAction,
   removeAction,
   deleteAccountAction,
   changeCharacterClassAction,
-  muteAction
+  muteAction,
+  changeTeamAction
 }: StudentRosterProps) => {
   // Out here because the dialog leaves with its row. This message also takes the focus, since the
   // trigger the dialog would return it to is gone
@@ -185,209 +194,246 @@ export const StudentRoster = ({
                     email,
                     deletable,
                     muted,
+                    teamId,
                     hp,
                     coins,
                     progress,
                     look
-                  }) => (
-                    <li
-                      key={id}
-                      className={cn(
-                        'flex flex-wrap items-center justify-between gap-4',
-                        hp === 0 && 'border-l-4 border-hp pl-2'
-                      )}
-                    >
-                      {/* `after:` stretches the label, so tapping anywhere on the stats selects */}
-                      <div className="relative flex min-w-0 flex-1 basis-64 items-start gap-4 p-1.5">
-                        <label className="cursor-pointer after:absolute after:inset-0">
-                          <Checkbox
-                            className="z-10"
-                            checked={checkedIds.has(id)}
-                            onCheckedChange={(checked) => toggle(id, checked)}
-                          />
-                          <span className="sr-only">
-                            Selecionar{' '}
-                            {identifyStudent(name, email ?? username)}
-                          </span>
-                        </label>
-                        <StatsAvatar
-                          look={look}
-                          stats={{ progress, hp, coins }}
-                          scale={1}
-                          still
-                          placeholder={
-                            <div
-                              aria-hidden="true"
-                              className="size-16 border-2 border-dashed border-border"
+                  }) => {
+                    const team = teams.find((option) => option.id === teamId)
+                    return (
+                      <li
+                        key={id}
+                        className={cn(
+                          'flex flex-wrap items-center justify-between gap-4',
+                          hp === 0 && 'border-l-4 border-hp pl-2'
+                        )}
+                      >
+                        {/* `after:` stretches the label, so tapping anywhere on the stats selects */}
+                        <div className="relative flex min-w-0 flex-1 basis-64 items-start gap-4 p-1.5">
+                          <label className="cursor-pointer after:absolute after:inset-0">
+                            <Checkbox
+                              className="z-10"
+                              checked={checkedIds.has(id)}
+                              onCheckedChange={(checked) => toggle(id, checked)}
                             />
-                          }
-                        />
-                        <div className="flex min-w-0 flex-1 flex-col gap-3">
-                          <p className="text-xs leading-relaxed wrap-anywhere">
-                            {name}
-                          </p>
-                          <p className="text-xs leading-relaxed text-muted-foreground">
-                            {look
-                              ? CHARACTER_CLASS_NAMES[look.characterClass]
-                              : 'Sem personagem'}
-                          </p>
-                          {hp === 0 && (
-                            <p className="text-xs leading-relaxed text-destructive">
-                              Sem HP
+                            <span className="sr-only">
+                              Selecionar{' '}
+                              {identifyStudent(name, email ?? username)}
+                            </span>
+                          </label>
+                          <StatsAvatar
+                            look={look}
+                            stats={{ progress, hp, coins }}
+                            scale={1}
+                            still
+                            placeholder={
+                              <div
+                                aria-hidden="true"
+                                className="size-16 border-2 border-dashed border-border"
+                              />
+                            }
+                          />
+                          <div className="flex min-w-0 flex-1 flex-col gap-3">
+                            <p className="text-xs leading-relaxed wrap-anywhere">
+                              {name}
                             </p>
-                          )}
-                          {(pending || username) && (
-                            <p className="text-xs leading-relaxed wrap-anywhere text-muted-foreground">
-                              {pending
-                                ? `Convite pendente: ${email}`
-                                : username}
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              {look
+                                ? CHARACTER_CLASS_NAMES[look.characterClass]
+                                : 'Sem personagem'}
                             </p>
-                          )}
-                          <div className="flex flex-wrap items-center gap-4">
-                            <LevelBadge level={progress.level} />
-                            <CoinCounter value={coins} />
-                          </div>
-                          <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                            <div className="flex min-w-0 flex-col gap-2">
-                              <p aria-hidden="true" className="text-xs">
-                                XP {progress.current}/{progress.max}
+                            {team && (
+                              <p className="text-xs leading-relaxed wrap-anywhere text-muted-foreground">
+                                Equipe: {team.name}
                               </p>
-                              <div className="p-1.5">
-                                <XpBar
-                                  value={progress.current}
-                                  max={progress.max}
-                                />
-                              </div>
+                            )}
+                            {hp === 0 && (
+                              <p className="text-xs leading-relaxed text-destructive">
+                                Sem HP
+                              </p>
+                            )}
+                            {(pending || username) && (
+                              <p className="text-xs leading-relaxed wrap-anywhere text-muted-foreground">
+                                {pending
+                                  ? `Convite pendente: ${email}`
+                                  : username}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap items-center gap-4">
+                              <LevelBadge level={progress.level} />
+                              <CoinCounter value={coins} />
                             </div>
-                            <div className="flex min-w-0 flex-col gap-2">
-                              <p aria-hidden="true" className="text-xs">
-                                HP {hp}/{HP_MAX}
-                              </p>
-                              <div className="p-1.5">
-                                <HealthBar value={hp} />
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                              <div className="flex min-w-0 flex-col gap-2">
+                                <p aria-hidden="true" className="text-xs">
+                                  XP {progress.current}/{progress.max}
+                                </p>
+                                <div className="p-1.5">
+                                  <XpBar
+                                    value={progress.current}
+                                    max={progress.max}
+                                  />
+                                </div>
+                              </div>
+                              <div className="flex min-w-0 flex-col gap-2">
+                                <p aria-hidden="true" className="text-xs">
+                                  HP {hp}/{HP_MAX}
+                                </p>
+                                <div className="p-1.5">
+                                  <HealthBar value={hp} />
+                                </div>
                               </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                      {/* The frame is drawn outside the buttons, so the row needs room for it */}
-                      <div className="flex flex-wrap gap-6 p-1.5">
-                        {hp === 0 && (
+                        {/* The frame is drawn outside the buttons, so the row needs room for it */}
+                        <div className="flex flex-wrap gap-6 p-1.5">
+                          {hp === 0 && (
+                            <Link
+                              href={`/professor/turmas/${classId}/alunos/${id}/sorteio`}
+                              className={linkButtonVariants({
+                                variant: 'outline'
+                              })}
+                            >
+                              Sortear consequência
+                              <span className="sr-only">
+                                {' '}
+                                de {identifyStudent(name, email ?? username)}
+                              </span>
+                            </Link>
+                          )}
                           <Link
-                            href={`/professor/turmas/${classId}/alunos/${id}/sorteio`}
+                            href={`/professor/turmas/${classId}/historico?aluno=${id}`}
                             className={linkButtonVariants({
                               variant: 'outline'
                             })}
                           >
-                            Sortear consequência
+                            Histórico
                             <span className="sr-only">
                               {' '}
                               de {identifyStudent(name, email ?? username)}
                             </span>
                           </Link>
-                        )}
-                        <Link
-                          href={`/professor/turmas/${classId}/historico?aluno=${id}`}
-                          className={linkButtonVariants({ variant: 'outline' })}
-                        >
-                          Histórico
-                          <span className="sr-only">
-                            {' '}
-                            de {identifyStudent(name, email ?? username)}
-                          </span>
-                        </Link>
-                        {look && (
-                          <ChangeCharacterClassDialog
-                            studentLabel={identifyStudent(
-                              name,
-                              email ?? username
-                            )}
-                            currentCharacterClass={look.characterClass}
-                            onChange={async (characterClass) => {
-                              const result = await changeCharacterClassAction(
-                                id,
-                                {
-                                  characterClass
-                                }
-                              )
-                              // A toast, not the roster's message: the trigger stays, and the dialog
-                              // returns the focus to it
-                              if (result.status === 'success')
-                                toast.add({ title: result.message })
-                              return result
-                            }}
-                          />
-                        )}
-                        {/* A pending student can't sign in, so there's nothing to mute yet */}
-                        {!pending && (
-                          <ActionButton
-                            pendingLabel={muted ? 'Reativando' : 'Silenciando'}
-                            variant="outline"
-                            action={() => muteAction(id, !muted)}
-                            onResult={(result) => {
-                              // A toast, not the roster's message: the button keeps the focus
-                              if (result.status === 'success')
-                                toast.add({ title: result.message })
-                              else setFeedback(result)
-                            }}
-                          >
-                            {muted ? 'Reativar no mural' : 'Silenciar no mural'}
-                            <span className="sr-only">
-                              {' '}
-                              {identifyStudent(name, email ?? username)}
-                            </span>
-                          </ActionButton>
-                        )}
-                        <ConfirmActionDialog
-                          triggerLabel={
-                            <>
-                              Remover
+                          {look && (
+                            <ChangeCharacterClassDialog
+                              studentLabel={identifyStudent(
+                                name,
+                                email ?? username
+                              )}
+                              currentCharacterClass={look.characterClass}
+                              onChange={async (characterClass) => {
+                                const result = await changeCharacterClassAction(
+                                  id,
+                                  {
+                                    characterClass
+                                  }
+                                )
+                                // A toast, not the roster's message: the trigger stays, and the dialog
+                                // returns the focus to it
+                                if (result.status === 'success')
+                                  toast.add({ title: result.message })
+                                return result
+                              }}
+                            />
+                          )}
+                          {teams.length > 0 && (
+                            <ChangeTeamDialog
+                              studentLabel={identifyStudent(
+                                name,
+                                email ?? username
+                              )}
+                              currentTeam={team}
+                              teams={teams}
+                              onChange={async (nextTeamId) => {
+                                const result = await changeTeamAction(
+                                  id,
+                                  nextTeamId
+                                )
+                                // A toast, not the roster's message: the trigger stays, and the dialog
+                                // returns the focus to it
+                                if (result.status === 'success')
+                                  toast.add({ title: result.message })
+                                return result
+                              }}
+                            />
+                          )}
+                          {/* A pending student can't sign in, so there's nothing to mute yet */}
+                          {!pending && (
+                            <ActionButton
+                              pendingLabel={
+                                muted ? 'Reativando' : 'Silenciando'
+                              }
+                              variant="outline"
+                              action={() => muteAction(id, !muted)}
+                              onResult={(result) => {
+                                // A toast, not the roster's message: the button keeps the focus
+                                if (result.status === 'success')
+                                  toast.add({ title: result.message })
+                                else setFeedback(result)
+                              }}
+                            >
+                              {muted
+                                ? 'Reativar no mural'
+                                : 'Silenciar no mural'}
                               <span className="sr-only">
                                 {' '}
                                 {identifyStudent(name, email ?? username)}
                               </span>
-                            </>
-                          }
-                          title="Remover aluno?"
-                          description={`${identifyStudent(name, email ?? username)} sairá desta turma. A conta será mantida, e é possível voltar com um novo convite ou com o código da turma.`}
-                          confirmLabel="Remover"
-                          confirmPendingLabel="Removendo"
-                          action={async () => {
-                            const result = await removeAction(id)
-                            // The student stays listed, so the message of an earlier removal would mislead
-                            if (result.status === 'error')
-                              setFeedback(IDLE_STATE)
-                            return result
-                          }}
-                          onSuccess={setFeedback}
-                        />
-                        {deletable && (
+                            </ActionButton>
+                          )}
                           <ConfirmActionDialog
                             triggerLabel={
                               <>
-                                Excluir conta
+                                Remover
                                 <span className="sr-only">
                                   {' '}
-                                  de {identifyStudent(name, email ?? username)}
+                                  {identifyStudent(name, email ?? username)}
                                 </span>
                               </>
                             }
-                            title="Excluir conta do aluno?"
-                            description={`A conta de ${identifyStudent(name, email ?? username)} será apagada para sempre, com todo o progresso nas turmas. Não é possível desfazer.`}
-                            confirmLabel="Excluir conta"
-                            confirmPendingLabel="Excluindo"
+                            title="Remover aluno?"
+                            description={`${identifyStudent(name, email ?? username)} sairá desta turma. A conta será mantida, e é possível voltar com um novo convite ou com o código da turma.`}
+                            confirmLabel="Remover"
+                            confirmPendingLabel="Removendo"
                             action={async () => {
-                              const result = await deleteAccountAction(id)
+                              const result = await removeAction(id)
+                              // The student stays listed, so the message of an earlier removal would mislead
                               if (result.status === 'error')
                                 setFeedback(IDLE_STATE)
                               return result
                             }}
                             onSuccess={setFeedback}
                           />
-                        )}
-                      </div>
-                    </li>
-                  )
+                          {deletable && (
+                            <ConfirmActionDialog
+                              triggerLabel={
+                                <>
+                                  Excluir conta
+                                  <span className="sr-only">
+                                    {' '}
+                                    de{' '}
+                                    {identifyStudent(name, email ?? username)}
+                                  </span>
+                                </>
+                              }
+                              title="Excluir conta do aluno?"
+                              description={`A conta de ${identifyStudent(name, email ?? username)} será apagada para sempre, com todo o progresso nas turmas. Não é possível desfazer.`}
+                              confirmLabel="Excluir conta"
+                              confirmPendingLabel="Excluindo"
+                              action={async () => {
+                                const result = await deleteAccountAction(id)
+                                if (result.status === 'error')
+                                  setFeedback(IDLE_STATE)
+                                return result
+                              }}
+                              onSuccess={setFeedback}
+                            />
+                          )}
+                        </div>
+                      </li>
+                    )
+                  }
                 )}
               </ul>
             </>
