@@ -30,6 +30,7 @@ esnext
 evenodd
 Firestore
 frontmatter
+fullscreen
 gamificada
 gamified
 github

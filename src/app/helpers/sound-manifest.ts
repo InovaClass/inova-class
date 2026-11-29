@@ -4,7 +4,8 @@ export const SOUND_EFFECTS = {
   'power-up': '/sounds/power-up-e92a9da0f3.wav',
   hurt: '/sounds/hurt-a96708f0d5.wav',
   'level-up': '/sounds/level-up-57b8f5d47a.wav',
-  draw: '/sounds/draw-c3d7924c71.wav'
+  draw: '/sounds/draw-c3d7924c71.wav',
+  'timer-end': '/sounds/timer-end-5f7ed35af8.wav'
 } as const
 
 export type SoundEffect = keyof typeof SOUND_EFFECTS
