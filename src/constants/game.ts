@@ -19,6 +19,8 @@ export const LEDGER_ENTRY_TYPES = [
   'quest_penalty',
   'random_event',
   'team_damage',
+  'boss_damage',
+  'boss_reward',
   'reversal'
 ] as const
 
@@ -49,3 +51,8 @@ export const OBJECTIVE_SUBMISSION_STATUSES = [
 
 export type ObjectiveSubmissionStatus =
   (typeof OBJECTIVE_SUBMISSION_STATUSES)[number]
+
+export const BOSS_BATTLE_SESSION_STATUSES = ['active', 'won', 'lost'] as const
+
+export type BossBattleSessionStatus =
+  (typeof BOSS_BATTLE_SESSION_STATUSES)[number]

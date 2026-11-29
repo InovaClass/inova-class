@@ -4,12 +4,14 @@ import type { ComponentProps, CSSProperties } from 'react'
 import {
   type AvatarAnimation,
   avatarLayers,
-  type AvatarLook
+  type AvatarLook,
+  BOSS_LOOK,
+  bossLayers
 } from '@/models/avatar/layers'
 import { AVATAR_MANIFEST } from '@/models/avatar/manifest'
 
 type CharacterAvatarProps = Omit<ComponentProps<'div'>, 'children'> & {
-  look: AvatarLook
+  look: AvatarLook | typeof BOSS_LOOK
   animation?: AvatarAnimation
   // An attack or a hurt answers a single event, so only idle loops by default
   loop?: boolean
@@ -50,14 +52,16 @@ export const CharacterAvatar = ({
       }
       {...props}
     >
-      {avatarLayers(look).map(({ src }) => (
-        // Keyed by the animation, so switching to another one starts it from its first frame
-        <div
-          key={`${animation}:${src}`}
-          className={cn('avatar-layer', still && 'animate-none!')}
-          style={{ backgroundImage: `url(${src})` }}
-        />
-      ))}
+      {(look === BOSS_LOOK ? bossLayers() : avatarLayers(look)).map(
+        ({ src }) => (
+          // Keyed by the animation, so switching to another one starts it from its first frame
+          <div
+            key={`${animation}:${src}`}
+            className={cn('avatar-layer', still && 'animate-none!')}
+            style={{ backgroundImage: `url(${src})` }}
+          />
+        )
+      )}
     </div>
   )
 }

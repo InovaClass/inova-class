@@ -51,6 +51,9 @@ const BossBattlePage = async ({
         </div>
         {/* The frame is drawn outside the links, so they need room for it */}
         <div className="flex flex-wrap gap-6 p-1.5">
+          <Link href={`${battlePath}/ao-vivo`} className={linkButtonVariants()}>
+            Batalha ao vivo
+          </Link>
           <Link
             href={`${battlePath}/perguntas/nova`}
             className={linkButtonVariants({ variant: 'outline' })}

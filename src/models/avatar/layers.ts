@@ -24,6 +24,9 @@ export type AvatarLook = {
   }
 }[CharacterClass]
 
+// The boss of the battles (#105), whose layers come whole from the manifest
+export const BOSS_LOOK = 'boss'
+
 export type AvatarLayer = { src: string; zPos: number }
 
 const MANIFEST_LAYERS: Record<string, readonly AvatarLayer[]> =
@@ -34,6 +37,10 @@ const layersOf = (key: string) => {
   if (!layers) throw new Error(`No avatar layers for ${key}`)
   return layers
 }
+
+const byZPos = (a: AvatarLayer, b: AvatarLayer) => a.zPos - b.zPos
+
+export const bossLayers = () => layersOf(BOSS_LOOK).toSorted(byZPos)
 
 export const avatarLayers = ({
   bodyType,
@@ -53,4 +60,4 @@ export const avatarLayers = ({
     ...items.map((item) => `item:${item}:${bodyType}`)
   ]
     .flatMap((key) => layersOf(key))
-    .toSorted((a, b) => a.zPos - b.zPos)
+    .toSorted(byZPos)

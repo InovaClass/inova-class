@@ -3,7 +3,8 @@ export const CLASS_EVENT_TYPES = [
   'power-request',
   'reward-order',
   'mission',
-  'message'
+  'message',
+  'boss-battle'
 ] as const
 
 export type ClassEventType = (typeof CLASS_EVENT_TYPES)[number]

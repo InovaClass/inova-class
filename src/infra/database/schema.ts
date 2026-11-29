@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 import {
+  BOSS_BATTLE_SESSION_STATUSES,
   BOSS_QUESTION_OPTIONS_MAX,
   BOSS_QUESTION_OPTIONS_MIN,
   DEFAULT_MISSION_MAP,
@@ -336,7 +337,7 @@ export const objectives = snakeCase.table(
 )
 
 // Removing one sets `removedAt`, as on behaviors, since the battle sessions and their ledger entries
-// will point to it (#105). Each right answer takes 1 of `bossHp`
+// point to it (#105). Each right answer takes 1 of `bossHp`
 export const bossBattles = snakeCase.table(
   'boss_battles',
   {
@@ -391,6 +392,68 @@ export const bossQuestions = snakeCase.table(
   ]
 )
 
+// A battle played live (#105). `questionIds` is the order when it started, so editing the battle
+// meanwhile never changes which question comes next. Only one session of a class is `active`
+export const bossBattleSessions = snakeCase.table(
+  'boss_battle_sessions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    battleId: uuid()
+      .notNull()
+      .references(() => bossBattles.id, { onDelete: 'cascade' }),
+    classId: uuid()
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    questionIds: uuid().array().notNull(),
+    questionIndex: integer().notNull().default(0),
+    revealedAt: timestamp({ withTimezone: true }),
+    rightAnswers: integer().notNull().default(0),
+    status: text({ enum: BOSS_BATTLE_SESSION_STATUSES })
+      .notNull()
+      .default('active'),
+    endedAt: timestamp({ withTimezone: true }),
+    ...timestamps
+  },
+  (table) => [
+    index().on(table.battleId),
+    uniqueIndex()
+      .on(table.classId)
+      .where(sql`${table.status} = 'active'`),
+    check(
+      'boss_battle_sessions_question_index_check',
+      sql`${table.questionIndex} >= 0 and ${table.questionIndex} < cardinality(${table.questionIds})`
+    ),
+    check(
+      'boss_battle_sessions_right_answers_check',
+      sql`${table.rightAnswers} >= 0`
+    )
+  ]
+)
+
+// One answer per student and question, so it can't be changed after it's sent
+export const bossBattleAnswers = snakeCase.table(
+  'boss_battle_answers',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    sessionId: uuid()
+      .notNull()
+      .references(() => bossBattleSessions.id, { onDelete: 'cascade' }),
+    questionId: uuid()
+      .notNull()
+      .references(() => bossQuestions.id, { onDelete: 'cascade' }),
+    enrollmentId: uuid()
+      .notNull()
+      .references(() => enrollments.id, { onDelete: 'cascade' }),
+    option: integer().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    unique().on(table.sessionId, table.questionId, table.enrollmentId),
+    index().on(table.enrollmentId),
+    check('boss_battle_answers_option_check', sql`${table.option} >= 0`)
+  ]
+)
+
 // Never updated or deleted: a correction is a new entry (#16). The deltas are the ones applied after
 // clamping, so reversing an entry restores the balances exactly
 export const ledgerEntries = snakeCase.table(
@@ -405,7 +468,7 @@ export const ledgerEntries = snakeCase.table(
     hpDelta: integer().notNull(),
     coinDelta: integer().notNull(),
     // No foreign key, since it points to a behavior, consequence, power, reward, owned item, objective,
-    // random event or the enrollment of the teammate who fell, depending on `type`
+    // random event, boss battle or the enrollment of the teammate who fell, depending on `type`
     sourceId: uuid(),
     // Not a cascade: a `team_damage` entry belongs to a teammate, whose balances keep the damage when
     // the account of the student who fell is deleted (#103)

@@ -45,6 +45,7 @@ LGPD
 longsleeve
 mailpit
 MINSTD
+minotaur
 missoes
 mousedown
 Nushio

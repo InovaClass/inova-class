@@ -11,6 +11,7 @@ import { Card, CardHeader } from '@/app/components/ui/8bit/card'
 import { CardContent, CardTitle } from '@/app/components/ui/shadcn/card'
 import { requireRole } from '@/entry/session'
 import { AVATAR_MANIFEST } from '@/models/avatar/manifest'
+import { bossBattleSessionModel } from '@/models/boss-battle-session/model'
 import { CHARACTER_CLASS_NAMES } from '@/models/character/constants'
 import { appearanceOf } from '@/models/character/look'
 import type { CharacterInput } from '@/models/character/schema'
@@ -63,26 +64,41 @@ const StudentClassPage = async ({
   if (!enrollment) notFound()
   const { className, rankingVisible, chatEnabled, look, progress, hp, coins } =
     enrollment
-  const [missions, powers, items, shop, ranking, team, teamRanking] =
-    await Promise.all([
-      objectiveSubmissionModel.listMissionsForStudent(user.id, classId),
-      look ? powerRequestModel.listForStudent(user.id, classId) : undefined,
-      look ? itemModel.listForStudent(user.id, classId) : undefined,
-      rewardOrderModel.listForStudent(user.id, classId),
-      rankingVisible
-        ? enrollmentModel.listRankingForStudent(user.id, classId)
-        : undefined,
-      teamModel.findForStudent(user.id, classId),
-      rankingVisible
-        ? teamModel.listRankingForStudent(user.id, classId)
-        : undefined
-    ])
+  const [
+    missions,
+    powers,
+    items,
+    shop,
+    ranking,
+    team,
+    teamRanking,
+    runningBattle
+  ] = await Promise.all([
+    objectiveSubmissionModel.listMissionsForStudent(user.id, classId),
+    look ? powerRequestModel.listForStudent(user.id, classId) : undefined,
+    look ? itemModel.listForStudent(user.id, classId) : undefined,
+    rewardOrderModel.listForStudent(user.id, classId),
+    rankingVisible
+      ? enrollmentModel.listRankingForStudent(user.id, classId)
+      : undefined,
+    teamModel.findForStudent(user.id, classId),
+    rankingVisible
+      ? teamModel.listRankingForStudent(user.id, classId)
+      : undefined,
+    bossBattleSessionModel.findRunningForStudent(user.id, classId)
+  ])
 
   return (
     <>
       <ClassEventsRefresh
         classId={classId}
-        events={['ledger', 'power-request', 'reward-order', 'mission']}
+        events={[
+          'ledger',
+          'power-request',
+          'reward-order',
+          'mission',
+          'boss-battle'
+        ]}
       />
       <Link
         href="/aluno"
@@ -95,6 +111,15 @@ const StudentClassPage = async ({
       {team && <TeamPanel name={team.name} teammates={team.teammates} />}
       {/* The frame is drawn outside the links, so the row needs room for it */}
       <div className="flex flex-wrap gap-6 p-1.5">
+        {runningBattle && (
+          <Link
+            href={`/aluno/turmas/${classId}/batalha`}
+            className={linkButtonVariants()}
+          >
+            Entrar na batalha
+            <span className="sr-only">: {runningBattle.battleName}</span>
+          </Link>
+        )}
         <Link
           href={`/aluno/turmas/${classId}/historico`}
           className={linkButtonVariants({ variant: 'outline' })}

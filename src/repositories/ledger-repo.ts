@@ -16,6 +16,7 @@ import { database } from '@/infra/database/client'
 import {
   accounts,
   behaviors,
+  bossBattles,
   consequences,
   enrollments,
   ledgerEntries,
@@ -168,10 +169,11 @@ const lockWithTeammates = async (
 
 type LockedRow = Awaited<ReturnType<typeof lockWithTeammates>>[number]
 
+// `undefined` leaves the enrollment out, for an entry that would change nothing
 type Plan = (
   balances: Balances,
   transaction: Transaction
-) => EntryPlan | Promise<EntryPlan>
+) => EntryPlan | undefined | Promise<EntryPlan | undefined>
 
 // The team damage comes after every entry, and only from the entries, so it never causes another
 // round. Its entries point to the one that made the student fall, so they're reversed with it
@@ -200,12 +202,9 @@ const writeEntries = async (
     const plan = plans.get(row.id)
     if (!plan) continue
     const before = balances.get(row.id)!
-    const written = await writePlan(
-      transaction,
-      row.id,
-      await plan(before, transaction),
-      batchId
-    )
+    const planned = await plan(before, transaction)
+    if (!planned) continue
+    const written = await writePlan(transaction, row.id, planned, batchId)
     balances.set(row.id, written.balances)
     recorded.set(row.id, written)
     changes.push({
@@ -285,7 +284,9 @@ const record = async (
           : undefined
       }
     )
-    return { ...recorded.get(enrollmentId)!, classId: target.classId }
+    const written = recorded.get(enrollmentId)
+    if (!written) throw new Error('A single entry must always be planned')
+    return { ...written, classId: target.classId }
   })
 
 // All or nothing: a batch never reaches only part of the students. `afterWrite` runs under the lock
@@ -321,6 +322,41 @@ const recordBatch = async (
           locked.filter(({ id }) => plans.has(id)).map(({ classId }) => classId)
         )
       ]
+    }
+  })
+
+// `claim` runs first and takes the locks of what it settles, so the batches it gives back are
+// applied in the same transaction, in order, each from the balances the previous one left. Gives
+// `undefined` when an enrollment is gone
+const recordBatches = async <Claimed>(
+  claim: (transaction: Transaction) => Promise<{
+    batches: { batchId: string; plans: ReadonlyMap<string, Plan> }[]
+    claimed: Claimed
+  }>,
+  { planTeamDamage }: { planTeamDamage: TeamDamagePlan }
+) =>
+  database.transaction(async (transaction) => {
+    const { batches, claimed } = await claim(transaction)
+    const enrollmentIds = [
+      ...new Set(batches.flatMap(({ plans }) => plans.keys().toArray()))
+    ]
+    if (enrollmentIds.length === 0) return { claimed, classIds: [] }
+
+    let locked = await lockWithTeammates(transaction, enrollmentIds)
+    const targets = locked.filter(({ id }) => enrollmentIds.includes(id))
+    if (targets.length !== enrollmentIds.length) return
+    for (const [index, { batchId, plans }] of batches.entries()) {
+      // Read again under the same locks, since the previous batch changed the balances
+      if (index > 0)
+        locked = await lockWithTeammates(transaction, enrollmentIds)
+      await writeEntries(transaction, locked, plans, {
+        planTeamDamage,
+        batchId
+      })
+    }
+    return {
+      claimed,
+      classIds: [...new Set(targets.map(({ classId }) => classId))]
     }
   })
 
@@ -503,6 +539,7 @@ const listHistory = async (
       rewardName: rewards.name,
       itemId: ownedItems.itemId,
       objectiveName: objectives.name,
+      bossBattleName: bossBattles.name,
       fallenStudentName: fallenStudents.name,
       authorName: entryAuthors.name
     })
@@ -556,6 +593,13 @@ const listHistory = async (
       and(
         eq(objectives.id, ledgerEntries.sourceId),
         eq(ledgerEntries.type, 'quest_reward')
+      )
+    )
+    .leftJoin(
+      bossBattles,
+      and(
+        eq(bossBattles.id, ledgerEntries.sourceId),
+        inArray(ledgerEntries.type, ['boss_damage', 'boss_reward'])
       )
     )
     .leftJoin(
@@ -635,6 +679,7 @@ const listHistory = async (
 export const ledgerRepo = {
   record,
   recordBatch,
+  recordBatches,
   reverseBatch,
   reverseEntry,
   listHistory

@@ -14,6 +14,8 @@ const ENTRY_TITLES: Record<LedgerEntryType, string> = {
   quest_penalty: 'Multa por atraso',
   random_event: 'Evento do dia',
   team_damage: 'Dano de equipe',
+  boss_damage: 'Erro na batalha',
+  boss_reward: 'Vitória na batalha',
   reversal: 'Reversão'
 }
 
@@ -26,6 +28,7 @@ export const entryTitle = (entry: {
   rewardName: string | null
   itemName: string | null
   objectiveName: string | null
+  bossBattleName: string | null
   fallenStudentName: string | null
 }) => {
   // The name is gone once the account of the student who fell is deleted
@@ -40,6 +43,9 @@ export const entryTitle = (entry: {
   }
   if (entry.itemName) return `${ENTRY_TITLES[entry.type]}: ${entry.itemName}`
   if (entry.objectiveName) return `Objetivo: ${entry.objectiveName}`
+  if (entry.bossBattleName) {
+    return `${ENTRY_TITLES[entry.type]}: ${entry.bossBattleName}`
+  }
   return entry.behaviorName ?? ENTRY_TITLES[entry.type]
 }
 

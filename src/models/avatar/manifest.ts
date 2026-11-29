@@ -1072,6 +1072,16 @@ export const AVATAR_MANIFEST = {
     ],
     'item:round-glasses:female': [
       { src: '/sprites/lpc/item-round-glasses-1.1eb14dca30.png', zPos: 115 }
+    ],
+    boss: [
+      { src: '/sprites/lpc/shadow-1.1bd66b2463.png', zPos: 0 },
+      { src: '/sprites/lpc/boss-1-1.0eb3456954.png', zPos: 10 },
+      { src: '/sprites/lpc/boss-2-1.65c5beee84.png', zPos: 100 },
+      {
+        src: '/sprites/lpc/outfit-mage-male-purple-2-1.515d9e8d0c.png',
+        zPos: 20
+      },
+      { src: '/sprites/lpc/boss-4-1.aaac61ba97.png', zPos: 65 }
     ]
   },
   credits: [
@@ -1135,6 +1145,38 @@ export const AVATAR_MANIFEST = {
         'https://opengameart.org/content/lpc-runcycle-for-male-muscular-and-pregnant-character-bases-with-modular-heads',
         'https://opengameart.org/content/lpc-jump-expanded',
         'https://opengameart.org/content/lpc-character-bases'
+      ]
+    },
+    {
+      name: 'Body Color',
+      file: 'body/bodies/muscular',
+      notes:
+        'see details at https://opengameart.org/content/lpc-character-bases',
+      authors: [
+        'bluecarrot16',
+        'JaidynReiman',
+        'Evert',
+        'TheraHedwig',
+        'MuffinElZangano',
+        'Durrani',
+        'Sander Frenken (castelonia)',
+        'Benjamin K. Smith (BenCreating)',
+        'Eliza Wyatt (ElizaWy)',
+        'dalonedrau',
+        'Stephen Challener (Redshrike)'
+      ],
+      licenses: ['CC-BY-SA 3.0', 'GPL 3.0'],
+      urls: [
+        'https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles',
+        'https://opengameart.org/content/lpc-barbarian-sprite-base',
+        'https://opengameart.org/content/lpc-muscular-swing-animation',
+        'https://opengameart.org/content/lpc-muscular-hurt-animation',
+        'https://opengameart.org/content/lpc-jump-expanded',
+        'https://opengameart.org/content/lpc-revised-character-basics',
+        'https://opengameart.org/content/lpc-be-seated',
+        'https://opengameart.org/content/lpc-jump-expanded',
+        'https://opengameart.org/content/lpc-character-bases',
+        'https://opengameart.org/content/lpc-male-jumping-animation-by-durrani'
       ]
     },
     {
@@ -1385,6 +1427,19 @@ export const AVATAR_MANIFEST = {
       urls: [
         'https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles',
         'https://opengameart.org/content/lpc-character-bases'
+      ]
+    },
+    {
+      name: 'Minotaur',
+      file: 'head/heads/minotaur',
+      notes:
+        'original cow by daneeklu, combined with horns by Nila122 and adapted to minotaur by Evert',
+      authors: ['Evert', 'Nila122', 'Daniel Eddeland (daneeklu)'],
+      licenses: ['CC-BY-SA 3.0', 'GPL 3.0'],
+      urls: [
+        'https://opengameart.org/content/lpc-style-farm-animals',
+        'https://opengameart.org/content/lpc-lizard-headgear',
+        'https://opengameart.org/content/lpc-faun-and-minotaur'
       ]
     },
     {

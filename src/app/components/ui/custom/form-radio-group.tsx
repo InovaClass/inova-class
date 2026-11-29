@@ -21,6 +21,8 @@ type FormRadioGroupProps<TValues extends FieldValues> = {
   label: string
   options: readonly RadioOption[]
   onValueChange?: (value: string) => void
+  // One option per row, for options long enough to wrap in a narrow column on a phone
+  stacked?: boolean
 }
 
 // Not on FieldFrame: its `<label htmlFor>` can't name a radiogroup, which takes `aria-labelledby`
@@ -29,7 +31,8 @@ export const FormRadioGroup = <TValues extends FieldValues>({
   name,
   label,
   options,
-  onValueChange
+  onValueChange,
+  stacked = false
 }: FormRadioGroupProps<TValues>) => {
   const { field, fieldState } = useController({ control, name })
   const id = useId()
@@ -62,7 +65,11 @@ export const FormRadioGroup = <TValues extends FieldValues>({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         // Two columns on a phone, so a long list doesn't take a whole screen per option
-        className="grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]"
+        className={
+          stacked
+            ? 'grid gap-4'
+            : 'grid grid-cols-2 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]'
+        }
       >
         {options.map((option) => (
           <label

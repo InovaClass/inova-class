@@ -131,7 +131,19 @@ const ITEMS = {
   }
 } satisfies Record<string, Piece>
 
+// The boss of every battle (#105), on the generator's muscular body, which no student picks
+const BOSS_BODY_TYPE = 'muscular'
+const BOSS_SKIN = 'fur_brown'
+const BOSS_PIECES: Piece[] = [
+  { definition: 'body/shadow' },
+  { definition: 'body/body', color: BOSS_SKIN },
+  { definition: 'head/heads/beast/heads_minotaur', color: BOSS_SKIN },
+  { definition: 'legs/pants/legs_pants', color: 'charcoal' },
+  { definition: 'torso/waist/obi/belt_obi', variant: 'black' }
+]
+
 type BodyType = (typeof BODY_TYPES)[number]
+type SheetBodyType = BodyType | typeof BOSS_BODY_TYPE
 
 type Piece = {
   definition: string
@@ -147,7 +159,7 @@ type Recolor = {
   source?: string[]
 }
 
-type Layer = Partial<Record<BodyType, string>> & { zPos: number }
+type Layer = Partial<Record<SheetBodyType, string>> & { zPos: number }
 
 type Definition = {
   name: string
@@ -233,8 +245,10 @@ const colorPairs = async (
     const slotRecolor = slots[slot]
     if (!slotRecolor) throw new Error(`${definition.name} has no ${slot}`)
     const { base, palettes } = await paletteOf(slotRecolor.material)
+    // A base may name the palette file it comes from (`ulpc.fur_tan` on the beast heads)
     const sourceColors =
-      slotRecolor.source ?? palettes[slotRecolor.base ?? base]
+      slotRecolor.source ??
+      palettes[(slotRecolor.base ?? base).replace(/^ulpc\./, '')]
     const targetColors = palettes[name]
     if (!sourceColors || !targetColors)
       throw new Error(`No ${slotRecolor.material} palette ${name}`)
@@ -316,7 +330,7 @@ const recordCredits = (definition: Definition, directory: string) => {
 const importPiece = async (
   key: string,
   piece: Piece,
-  bodyType: BodyType,
+  bodyType: SheetBodyType,
   color?: string
 ) => {
   const definition = await loadDefinition(piece.definition)
@@ -401,6 +415,13 @@ for (const bodyType of BODY_TYPES) {
   for (const [item, piece] of Object.entries(ITEMS))
     await importPart(`item:${item}:${bodyType}`, piece, bodyType)
 }
+
+const bossPieces = await Promise.all(
+  BOSS_PIECES.map((piece, index) =>
+    importPiece(`boss:${index}`, piece, BOSS_BODY_TYPE)
+  )
+)
+manifestLayers.boss = bossPieces.flat()
 
 await rm(OUTPUT_DIR, { recursive: true, force: true })
 await mkdir(OUTPUT_DIR, { recursive: true })
