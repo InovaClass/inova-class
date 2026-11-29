@@ -90,7 +90,7 @@ To go through sign-up itself:
 
 To see the error of a failed restore, open `/professor/turmas/arquivadas` in two tabs of browser A and restore the class in the first one. In the second, click "Restaurar" too: it shows "Não encontramos essa turma."
 
-## 9. Behaviors, consequences, teams, events, powers, rewards, items and missions
+## 9. Behaviors, consequences, teams, events, powers, rewards, items, missions and battles
 
 1. **A:** on the class page, click "Comportamentos". The default behaviors are listed under "Positivos" and "Negativos", each with what it gives or takes (e.g. "+10 XP, +5 moedas").
 2. **A:** click "Novo comportamento", fill in "Nome", type `10` in "XP" and `-5` in "HP", and submit. "HP" shows that the values must be all positive or all negative. Clear "HP" and submit: the behavior shows up under "Positivos".
@@ -156,6 +156,10 @@ To see the error of a failed restore, open `/professor/turmas/arquivadas` in two
 61. **A:** apply the `-50` HP behavior to B only. B's row shows "Sem HP" and the teammate's row shows `HP 40/50`. **B:** without reloading, "Sua equipe" shows the teammate's new HP. "Histórico" of the teammate lists "Dano de equipe: ... ficou sem HP", with `-10 HP` and without "Reverter".
 62. **A:** apply the behavior to B again: B already has no HP, so the teammate keeps `HP 40/50`. Reverse the first entry from B's "Histórico": both get their HP back.
 63. **A:** click "Trocar equipe" on B and pick "Sem equipe", then take B to zero HP: no one else loses HP. Remove the team and confirm: its students stay in the class without a team.
+
+64. **A:** on the class page, click "Batalhas". The class starts without battles. Click "Nova batalha", fill in "Nome", type `0` in "HP do chefe" and submit: it asks for a value from 1. Type `10`, leave "XP da vitória" and "Moedas da vitória" blank and submit: "XP da vitória" asks for the XP or the coins. Type `30` in "XP da vitória" and submit: the battle opens with "Nenhuma pergunta".
+65. **A:** click "Nova pergunta" and submit without filling anything: "Pergunta", "Opção 1" and "Resposta certa" show their errors. Fill in the question, `3` in "Opção 1", `4` in "Opção 3 (opcional)" and `3` in "Opção 4 (opcional)", pick "Opção 2" under "Resposta certa" and submit: "Opção 4" says it repeats another and "Resposta certa" asks for a filled option. Change "Opção 4" to `5`, pick "Opção 3" and submit: the question is listed with `3`, `4 (certa)` and `5`, without the blank one.
+66. **A:** create two more questions, move the last one up with "Subir" (the focus stays on the moved row) and edit one: the form opens with the options in their fields and the right one picked. Remove a question and confirm: the others keep their order. "Voltar às batalhas" lists the battle with its HP, the reward and the count of questions. Edit the battle and remove it.
 
 ## 10. Progress, history and ranking
 

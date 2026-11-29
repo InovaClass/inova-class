@@ -143,6 +143,13 @@ This is **inova.class**, a gamified classroom management platform (an alternativ
 - The teacher closes or opens the shop of a class on `/professor/turmas/[id]/recompensas` (`classes.itemShopEnabled`, on by default, "Fechar loja de itens"/"Abrir loja de itens" without a confirmation). A closed shop stops purchases in that class only; the student still lists the items they own and puts them on or takes them off.
 - A purchase sends the `ledger` event, as any entry does; equipping sends none and shows on the next refresh.
 
+### Boss battles
+
+- A boss battle (`boss_battles` table, `src/models/boss-battle/`) belongs to one class, with a name, an optional description, the boss HP and the XP and coins of the victory (at least one of them). Each right answer takes 1 of `bossHp` (#105). `bossBattleModel` filters by owner, active class and `removedAt`, like `behaviorModel`, and so do its questions through their battle. Removing a battle or a question sets `removedAt`, since the battle sessions and their entries will point to it. A class starts with none, since the questions depend on the subject.
+- A question (`boss_questions`) holds the statement, 2 to 4 options (`options`, a `text[]`, since an answer only needs the index it picked; `BOSS_QUESTION_OPTIONS_MIN`/`MAX` in `src/constants/game.ts`, which the check constraint uses too) and the index of the right one (`correctOption`). The form has a field per option and the radio "Resposta certa": `bossQuestionSchema` drops the blank options and turns the index of the field into the index among the filled ones, and rejects fewer than two options (on the first blank one), a repeated one regardless of case (on the later one) and a right answer that points to a blank field.
+- The questions have an order, with the rules of `objectives.position`: created, moved and removed under the lock of the battle row (`bossBattleRepo.withLocked`), "Subir"/"Descer" with `moveItem` (`src/models/mission/order.ts`).
+- The teacher manages them at `/professor/turmas/[id]/batalhas` and the questions of each at `/professor/turmas/[id]/batalhas/[battle-id]`, with `BossBattleForm` and `BossQuestionForm` in `(pages)/(teacher)/_components/`.
+
 ### Missions
 
 - A mission (`missions` table, `src/models/mission/`) belongs to one class and holds a sequence of objectives (`objectives`), each with a story, an optional due date, the XP and coins it gives and a late penalty in coins and HP, never XP, since XP only goes down in a `reversal` entry. `missionModel` filters by owner, active class and `removedAt`, like `behaviorModel`, and so do the objectives through their mission. Removing a mission or an objective sets `removedAt`, since the `quest_reward` entries and the submissions point to it.
