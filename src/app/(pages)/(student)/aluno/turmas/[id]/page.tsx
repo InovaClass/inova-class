@@ -231,8 +231,8 @@ const StudentClassPage = async ({
       )}
       {ranking && (
         <Leaderboard
-          title="Ranking"
-          players={ranking.map((student, index) => ({
+          title={`Ranking da temporada ${ranking.seasonNumber}`}
+          players={ranking.players.map((student, index) => ({
             // A classmate's id isn't the student's to see, so the index in the list keys the row
             key: String(index),
             position: student.position,

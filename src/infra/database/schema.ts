@@ -118,6 +118,8 @@ export const classes = snakeCase.table(
     rankingVisible: boolean().notNull().default(false),
     itemShopEnabled: boolean().notNull().default(true),
     chatEnabled: boolean().notNull().default(false),
+    // Empty during the first season, which starts with the class (#107)
+    seasonStartedAt: timestamp({ withTimezone: true }),
     archivedAt: timestamp({ withTimezone: true }),
     ...timestamps
   },
@@ -488,6 +490,42 @@ export const ledgerEntries = snakeCase.table(
     index().on(table.enrollmentId, table.createdAt),
     index().on(table.parentEntryId),
     index().on(table.batchId)
+  ]
+)
+
+// Only the seasons that ended: the current one starts at `classes.seasonStartedAt` (#107)
+export const rankingSeasons = snakeCase.table(
+  'ranking_seasons',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    classId: uuid()
+      .notNull()
+      .references(() => classes.id, { onDelete: 'cascade' }),
+    number: integer().notNull(),
+    startedAt: timestamp({ withTimezone: true }).notNull(),
+    endedAt: timestamp({ withTimezone: true }).notNull()
+  },
+  (table) => [unique().on(table.classId, table.number)]
+)
+
+// The final ranking, frozen when the season ends, so reversing one of its entries afterwards doesn't
+// change it. The position isn't stored: a deleted account leaves the ranking with its row
+export const rankingSeasonStandings = snakeCase.table(
+  'ranking_season_standings',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    seasonId: uuid()
+      .notNull()
+      .references(() => rankingSeasons.id, { onDelete: 'cascade' }),
+    enrollmentId: uuid()
+      .notNull()
+      .references(() => enrollments.id, { onDelete: 'cascade' }),
+    xp: integer().notNull()
+  },
+  (table) => [
+    unique().on(table.seasonId, table.enrollmentId),
+    index().on(table.enrollmentId),
+    check('ranking_season_standings_xp_check', sql`${table.xp} >= 0`)
   ]
 )
 

@@ -17,6 +17,7 @@ import {
   JOIN_ATTEMPTS_WINDOW_MINUTES
 } from '@/models/enrollment/constants'
 import { enrollmentModel } from '@/models/enrollment/model'
+import { ledgerModel } from '@/models/ledger/model'
 import { orchestrator } from '@/tests/orchestrator'
 
 const newUserId = async (role: UserRole) => {
@@ -68,6 +69,26 @@ const setXp = async (studentId: string, classId: string, xp: number) =>
         eq(enrollments.classId, classId)
       )
     )
+
+// Through the ledger, since the ranking counts the XP of the season's entries
+const awardXp = async (studentId: string, classId: string, xp: number) => {
+  const [enrollment] = await database
+    .select({ id: enrollments.id })
+    .from(enrollments)
+    .where(
+      and(
+        eq(enrollments.studentId, studentId),
+        eq(enrollments.classId, classId)
+      )
+    )
+  await ledgerModel.record({
+    enrollmentId: enrollment!.id,
+    type: 'behavior',
+    xpDelta: xp,
+    hpDelta: 0,
+    coinDelta: 0
+  })
+}
 
 const enrollByCode = async (joinCode: string) => {
   const studentId = await newUserId('student')
@@ -434,7 +455,7 @@ describe('enrollmentModel', () => {
           .update(users)
           .set({ name })
           .where(eq(users.id, studentId))
-        await setXp(studentId, schoolClass.id, xp)
+        await awardXp(studentId, schoolClass.id, xp)
         students[name] = studentId
       }
       await enrollmentModel.remove(
@@ -478,7 +499,7 @@ describe('enrollmentModel', () => {
       const { teacherId, schoolClass } = await newClass()
       const studentId = await enrollByCode(schoolClass.joinCode)
       const classmateId = await enrollByCode(schoolClass.joinCode)
-      await setXp(classmateId, schoolClass.id, 30)
+      await awardXp(classmateId, schoolClass.id, 30)
 
       const hidden = await enrollmentModel.listRankingForStudent(
         studentId,
@@ -491,24 +512,27 @@ describe('enrollmentModel', () => {
       )
 
       expect(hidden).toBeUndefined()
-      expect(visible).toEqual([
-        {
-          position: 1,
-          name: await nameOf(classmateId),
-          xp: 30,
-          level: 1,
-          look: null,
-          isCurrentStudent: false
-        },
-        {
-          position: 2,
-          name: await nameOf(studentId),
-          xp: 0,
-          level: 1,
-          look: null,
-          isCurrentStudent: true
-        }
-      ])
+      expect(visible).toEqual({
+        seasonNumber: 1,
+        players: [
+          {
+            position: 1,
+            name: await nameOf(classmateId),
+            xp: 30,
+            level: 1,
+            look: null,
+            isCurrentStudent: false
+          },
+          {
+            position: 2,
+            name: await nameOf(studentId),
+            xp: 0,
+            level: 1,
+            look: null,
+            isCurrentStudent: true
+          }
+        ]
+      })
     })
 
     test('hides the ranking from a student outside the class', async () => {

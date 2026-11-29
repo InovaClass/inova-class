@@ -7,12 +7,19 @@ import { Leaderboard } from '@/app/components/blocks/class/leaderboard'
 import { requireRole } from '@/entry/session'
 import { classModel } from '@/models/class/model'
 import { enrollmentModel } from '@/models/enrollment/model'
+import { rankingSeasonModel } from '@/models/ranking-season/model'
 import { teamModel } from '@/models/team/model'
 
-import { setRankingVisible } from './_components/action'
+import { setRankingVisible, startSeason } from './_components/action'
 import { RankingVisibility } from './_components/ranking-visibility'
+import { SeasonStart } from './_components/season-start'
 
 export const metadata: Metadata = { title: 'Ranking' }
+
+const dateFormat = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeZone: 'America/Sao_Paulo'
+})
 
 const describeMembers = (count: number) =>
   count === 0 ? 'Sem alunos' : `${count} ${count === 1 ? 'aluno' : 'alunos'}`
@@ -24,9 +31,11 @@ const RankingPage = async ({
   const { user } = await requireRole('teacher')
   const schoolClass = await classModel.findOwned(user.id, classId)
   if (!schoolClass) notFound()
-  const [ranking, teamRanking] = await Promise.all([
+  const [season, ranking, teamRanking, endedSeasons] = await Promise.all([
+    rankingSeasonModel.findCurrent(user.id, classId),
     enrollmentModel.listRanking(user.id, classId),
-    teamModel.listRanking(user.id, classId)
+    teamModel.listRanking(user.id, classId),
+    rankingSeasonModel.listEnded(user.id, classId)
   ])
 
   return (
@@ -52,29 +61,71 @@ const RankingPage = async ({
           !schoolClass.rankingVisible
         )}
       />
-      <Leaderboard
-        title="Alunos por XP"
-        players={ranking.map((student) => ({
-          key: student.id,
-          position: student.position,
-          name: student.name,
-          detail: student.detail,
-          level: student.level,
-          xp: student.xp,
-          look: student.look
-        }))}
-      />
-      {teamRanking.length > 0 && (
+      <section aria-labelledby="current-season" className="flex flex-col gap-6">
+        <div className="flex flex-col gap-4">
+          <h2 id="current-season" className="text-sm leading-relaxed">
+            Temporada {season.number}
+          </h2>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Desde {dateFormat.format(season.startedAt)}. O ranking conta só o XP
+            ganho nesta temporada.
+          </p>
+          <SeasonStart
+            seasonNumber={season.number}
+            startAction={startSeason.bind(null, classId, season.number)}
+          />
+        </div>
         <Leaderboard
-          title="Equipes por XP"
-          players={teamRanking.map((team) => ({
-            key: team.id,
-            position: team.position,
-            name: team.name,
-            detail: describeMembers(team.memberCount),
-            xp: team.xp
+          title="Alunos por XP"
+          headingLevel={3}
+          players={ranking.map((student) => ({
+            key: student.id,
+            position: student.position,
+            name: student.name,
+            detail: student.detail,
+            level: student.level,
+            xp: student.xp,
+            look: student.look
           }))}
         />
+        {teamRanking.length > 0 && (
+          <Leaderboard
+            title="Equipes por XP"
+            headingLevel={3}
+            players={teamRanking.map((team) => ({
+              key: team.id,
+              position: team.position,
+              name: team.name,
+              detail: describeMembers(team.memberCount),
+              xp: team.xp
+            }))}
+          />
+        )}
+      </section>
+      {endedSeasons.length > 0 && (
+        <section
+          aria-labelledby="ended-seasons"
+          className="flex flex-col gap-6"
+        >
+          <h2 id="ended-seasons" className="text-sm leading-relaxed">
+            Temporadas anteriores
+          </h2>
+          {endedSeasons.map((ended) => (
+            <Leaderboard
+              key={ended.id}
+              title={`Temporada ${ended.number}: ${dateFormat.format(ended.startedAt)} a ${dateFormat.format(ended.endedAt)}`}
+              headingLevel={3}
+              emptyTitle="Nenhum aluno nesta temporada"
+              players={ended.standings.map((student) => ({
+                key: student.enrollmentId,
+                position: student.position,
+                name: student.name,
+                detail: student.detail,
+                xp: student.xp
+              }))}
+            />
+          ))}
+        </section>
       )}
     </>
   )
