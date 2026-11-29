@@ -10,6 +10,7 @@ import { linkButtonVariants } from '@/app/components/ui/8bit/button'
 import { Card, CardHeader } from '@/app/components/ui/8bit/card'
 import { CardContent, CardTitle } from '@/app/components/ui/shadcn/card'
 import { requireRole } from '@/entry/session'
+import { achievementModel } from '@/models/achievement/model'
 import { AVATAR_MANIFEST } from '@/models/avatar/manifest'
 import { bossBattleSessionModel } from '@/models/boss-battle-session/model'
 import { CHARACTER_CLASS_NAMES } from '@/models/character/constants'
@@ -23,6 +24,7 @@ import { powerRequestModel } from '@/models/power-request/model'
 import { rewardOrderModel } from '@/models/reward-order/model'
 import { teamModel } from '@/models/team/model'
 
+import { AchievementList } from './_components/achievement-list'
 import {
   cancelPowerRequest,
   chooseCharacter,
@@ -72,7 +74,8 @@ const StudentClassPage = async ({
     ranking,
     team,
     teamRanking,
-    runningBattle
+    runningBattle,
+    achievements
   ] = await Promise.all([
     objectiveSubmissionModel.listMissionsForStudent(user.id, classId),
     look ? powerRequestModel.listForStudent(user.id, classId) : undefined,
@@ -85,7 +88,8 @@ const StudentClassPage = async ({
     rankingVisible
       ? teamModel.listRankingForStudent(user.id, classId)
       : undefined,
-    bossBattleSessionModel.findRunningForStudent(user.id, classId)
+    bossBattleSessionModel.findRunningForStudent(user.id, classId),
+    achievementModel.listForStudent(user.id, classId)
   ])
 
   return (
@@ -160,6 +164,7 @@ const StudentClassPage = async ({
           </div>
         </MissionSummaryList>
       )}
+      {achievements && <AchievementList achievements={achievements} />}
       <Card>
         <CardHeader>
           <CardTitle>
