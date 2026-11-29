@@ -7,11 +7,15 @@ import { Leaderboard } from '@/app/components/blocks/class/leaderboard'
 import { requireRole } from '@/entry/session'
 import { classModel } from '@/models/class/model'
 import { enrollmentModel } from '@/models/enrollment/model'
+import { teamModel } from '@/models/team/model'
 
 import { setRankingVisible } from './_components/action'
 import { RankingVisibility } from './_components/ranking-visibility'
 
 export const metadata: Metadata = { title: 'Ranking' }
+
+const describeMembers = (count: number) =>
+  count === 0 ? 'Sem alunos' : `${count} ${count === 1 ? 'aluno' : 'alunos'}`
 
 const RankingPage = async ({
   params
@@ -20,7 +24,10 @@ const RankingPage = async ({
   const { user } = await requireRole('teacher')
   const schoolClass = await classModel.findOwned(user.id, classId)
   if (!schoolClass) notFound()
-  const ranking = await enrollmentModel.listRanking(user.id, classId)
+  const [ranking, teamRanking] = await Promise.all([
+    enrollmentModel.listRanking(user.id, classId),
+    teamModel.listRanking(user.id, classId)
+  ])
 
   return (
     <>
@@ -57,6 +64,18 @@ const RankingPage = async ({
           look: student.look
         }))}
       />
+      {teamRanking.length > 0 && (
+        <Leaderboard
+          title="Equipes por XP"
+          players={teamRanking.map((team) => ({
+            key: team.id,
+            position: team.position,
+            name: team.name,
+            detail: describeMembers(team.memberCount),
+            xp: team.xp
+          }))}
+        />
+      )}
     </>
   )
 }

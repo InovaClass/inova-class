@@ -7,6 +7,7 @@ import { missionModel } from '@/models/mission/model'
 import { objectiveSubmissionModel } from '@/models/objective-submission/model'
 import { powerRequestModel } from '@/models/power-request/model'
 import { rewardOrderModel } from '@/models/reward-order/model'
+import { teamModel } from '@/models/team/model'
 
 import { appendCredentials } from './credentials'
 import { runOnLocalDatabase } from './local-database'
@@ -64,6 +65,20 @@ const buyFirstReward = async (schoolClass: SeedClass, student: SeedUser) => {
   if (!reward) throw new Error(`No reward ${student.username} can buy`)
   await rewardOrderModel.purchase(student.id, schoolClass.id, reward.id)
   return reward
+}
+
+// Before the fall, so the teammates of the student without HP take the team damage
+const createTeam = async (
+  teacher: SeedUser,
+  schoolClass: SeedClass,
+  name: string,
+  members: SeedUser[]
+) => {
+  const team = await teamModel.create(teacher.id, schoolClass.id, { name })
+  for (const member of members) {
+    await teamModel.assign(teacher.id, schoolClass.id, member.id, team.id)
+  }
+  return team
 }
 
 const SEED_OBJECTIVES = [
@@ -199,6 +214,15 @@ await runOnLocalDatabase(async () => {
     leveledUp!,
     12
   )
+  const fallenTeam = await createTeam(firstTeacher, fullClass, 'Dragões', [
+    leveledUp!,
+    fallen!,
+    students[2]!
+  ])
+  const otherTeam = await createTeam(firstTeacher, fullClass, 'Fênix', [
+    students[3]!,
+    students[4]!
+  ])
   await awardRepeatedly(
     firstTeacher,
     fullClass,
@@ -311,7 +335,14 @@ await runOnLocalDatabase(async () => {
             leveledUp!.username!,
             `Comprou ${boughtReward.name} em ${fullClass.name}, à espera da entrega`
           ],
-          [fallen!.username!, `Sem HP em ${fullClass.name}`],
+          [
+            fallen!.username!,
+            `Sem HP em ${fullClass.name}, o que tirou HP da equipe ${fallenTeam.name}`
+          ],
+          [
+            students[3]!.username!,
+            `Na equipe ${otherTeam.name} em ${fullClass.name}`
+          ],
           [withoutCharacter!.username!, `Sem personagem em ${fullClass.name}`],
           [removed!.username!, `Removido de ${fullClass.name}`],
           [

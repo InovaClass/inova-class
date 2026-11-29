@@ -90,7 +90,7 @@ To go through sign-up itself:
 
 To see the error of a failed restore, open `/professor/turmas/arquivadas` in two tabs of browser A and restore the class in the first one. In the second, click "Restaurar" too: it shows "Não encontramos essa turma."
 
-## 9. Behaviors, consequences, events, powers, rewards, items and missions
+## 9. Behaviors, consequences, teams, events, powers, rewards, items and missions
 
 1. **A:** on the class page, click "Comportamentos". The default behaviors are listed under "Positivos" and "Negativos", each with what it gives or takes (e.g. "+10 XP, +5 moedas").
 2. **A:** click "Novo comportamento", fill in "Nome", type `10` in "XP" and `-5` in "HP", and submit. "HP" shows that the values must be all positive or all negative. Clear "HP" and submit: the behavior shows up under "Positivos".
@@ -150,6 +150,13 @@ To see the error of a failed restore, open `/professor/turmas/arquivadas` in two
 56. **B:** the mission page shows the map above the objectives, with one numbered point per objective along the trail, colored by its state, B's character standing on the current one and the rest of the trail under fog. Once every objective is done the fog is gone and the character stands on the last point. On a phone the map scrolls sideways inside its frame, and on a screen at least 1536 px wide it shows at twice the size.
 57. **A:** on the page of a published mission, click "Copiar missão". With no other active class, the page says so and links to "Nova turma". Create a second class and come back: the page lists it under "Turma" (neither the class of the mission nor an archived one). Click "Copiar" without picking one: it asks for the class. Pick the second class and submit: the copy opens in that class as a draft, with the same objectives in the same order, and "Entregas de missões" of the second class has none of them. Editing or removing an objective of the copy leaves the original as it was.
 
+58. **A:** on the class page, click "Equipes", then "Nova equipe". Fill in "Nome da equipe" and submit: the team is listed with "Sem alunos". Edit its name and save.
+59. **A:** on the class page, click "Trocar equipe" on the rows of B and of another student and pick the team: a toast confirms it and each row shows "Equipe: ...". The button only appears while the class has a team. "Equipes" now lists "2 alunos".
+60. **B:** reload the class page. "Sua equipe" lists the teammate with the avatar, the level and the HP, but not B.
+61. **A:** apply the `-50` HP behavior to B only. B's row shows "Sem HP" and the teammate's row shows `HP 40/50`. **B:** without reloading, "Sua equipe" shows the teammate's new HP. "Histórico" of the teammate lists "Dano de equipe: ... ficou sem HP", with `-10 HP` and without "Reverter".
+62. **A:** apply the behavior to B again: B already has no HP, so the teammate keeps `HP 40/50`. Reverse the first entry from B's "Histórico": both get their HP back.
+63. **A:** click "Trocar equipe" on B and pick "Sem equipe", then take B to zero HP: no one else loses HP. Remove the team and confirm: its students stay in the class without a team.
+
 ## 10. Progress, history and ranking
 
 1. **B:** open the class page. "Seu progresso" shows the character moving in place, the class, the level, the coins and the XP and HP bars. Before choosing a character it shows the same values without the avatar.
@@ -157,10 +164,11 @@ To see the error of a failed restore, open `/professor/turmas/arquivadas` in two
 3. **B:** click "Ver histórico". "Seu histórico" lists the behavior with its values, the level bonus and the date, without who applied it. **A:** reverse it from "Histórico". **B:** without reloading, the entry shows "Revertido em ..." and the values go back on the class page.
 4. **A:** on the class page, click "Ranking". The students are listed by XP, with the position, the avatar, the level and the username (or the email, for a pending student). Students with the same XP share the position.
 5. **B:** the class page has no "Ranking". **A:** click "Mostrar aos alunos": it reads "Visível" and the button turns into "Ocultar dos alunos". **B:** reload: "Ranking" lists the classmates with name, level and XP only, and B's own row shows "Você".
-6. **A:** click "Ocultar dos alunos". **B:** reload: "Ranking" is gone.
-7. **A:** with the sound on, click anywhere on the class page and apply a behavior to every student: a single power-up sound plays, however many students there are. A behavior that takes HP plays a hit, one that crosses a level plays a fanfare, and the draw result plays a chime. **B:** after a click on the class page, an award from A plays the same sounds over "Seu progresso", a refund of a reward order ("Cancelar" on "Entregas") plays a coin sound and a purchase plays nothing.
-8. **A:** click the speaker button next to "Sair": the icon shows it muted, and no sound plays. Reload: it stays muted. Click it again to turn the sound back on. **B:** the student's header has the same button, with its own choice per browser.
-9. Turn on "Reduce motion" in the system (or emulate `prefers-reduced-motion: reduce` in the browser's DevTools) and repeat the award and a draw: the numbers and the banner fade in and out without moving, the avatar stands still and the draw shows the result straight away.
+6. **A:** with a team in the class, "Ranking" also lists "Equipes por XP", with the sum of the XP of each team and its count of students. **B:** while the ranking is visible, "Ranking das equipes" lists the teams with their XP, and B's own team shows "Sua equipe".
+7. **A:** click "Ocultar dos alunos". **B:** reload: both rankings are gone.
+8. **A:** with the sound on, click anywhere on the class page and apply a behavior to every student: a single power-up sound plays, however many students there are. A behavior that takes HP plays a hit, one that crosses a level plays a fanfare, and the draw result plays a chime. **B:** after a click on the class page, an award from A plays the same sounds over "Seu progresso", a refund of a reward order ("Cancelar" on "Entregas") plays a coin sound and a purchase plays nothing.
+9. **A:** click the speaker button next to "Sair": the icon shows it muted, and no sound plays. Reload: it stays muted. Click it again to turn the sound back on. **B:** the student's header has the same button, with its own choice per browser.
+10. Turn on "Reduce motion" in the system (or emulate `prefers-reduced-motion: reduce` in the browser's DevTools) and repeat the award and a draw: the numbers and the banner fade in and out without moving, the avatar stands still and the draw shows the result straight away.
 
 ## 11. Student picker and timer
 

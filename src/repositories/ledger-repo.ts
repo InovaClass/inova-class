@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql
+} from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 
 import { database } from '@/infra/database/client'
@@ -86,6 +97,28 @@ const writePlan = async (
   return { entry: created!, derivedEntries: derived, balances }
 }
 
+export type EntryChange = {
+  enrollmentId: string
+  teamId: string | null
+  entryId: string
+  before: Balances
+  after: Balances
+}
+
+export type TeamDamagePlan = (
+  changes: EntryChange[],
+  members: { id: string; teamId: string }[],
+  balances: ReadonlyMap<string, Balances>
+) => {
+  damages: {
+    enrollmentId: string
+    parentEntryId: string
+    sourceId: string
+    hpDelta: number
+  }[]
+  balances: ReadonlyMap<string, Balances>
+}
+
 // Always locked in the order of the ids, so two batches over the same students can't deadlock
 const lockBalances = async (
   transaction: Transaction,
@@ -95,6 +128,7 @@ const lockBalances = async (
     .select({
       id: enrollments.id,
       classId: enrollments.classId,
+      endedAt: enrollments.endedAt,
       ...balanceColumns
     })
     .from(enrollments)
@@ -102,61 +136,191 @@ const lockBalances = async (
     .orderBy(asc(enrollments.id))
     .for('update')
 
+// The active teammates come in the same lock, in the order of the ids, since an entry that makes a
+// student fall also damages them (#103)
+const lockWithTeammates = async (
+  transaction: Transaction,
+  enrollmentIds: string[]
+) => {
+  const teamsOfTargets = transaction
+    .select({ teamId: enrollments.teamId })
+    .from(enrollments)
+    .where(
+      and(inArray(enrollments.id, enrollmentIds), isNotNull(enrollments.teamId))
+    )
+  const activeTeammate = and(
+    inArray(enrollments.teamId, teamsOfTargets),
+    isNull(enrollments.endedAt)
+  )
+  return transaction
+    .select({
+      id: enrollments.id,
+      classId: enrollments.classId,
+      teamId: enrollments.teamId,
+      endedAt: enrollments.endedAt,
+      ...balanceColumns
+    })
+    .from(enrollments)
+    .where(or(inArray(enrollments.id, enrollmentIds), activeTeammate))
+    .orderBy(asc(enrollments.id))
+    .for('update')
+}
+
+type LockedRow = Awaited<ReturnType<typeof lockWithTeammates>>[number]
+
+type Plan = (
+  balances: Balances,
+  transaction: Transaction
+) => EntryPlan | Promise<EntryPlan>
+
+// The team damage comes after every entry, and only from the entries, so it never causes another
+// round. Its entries point to the one that made the student fall, so they're reversed with it
+const writeEntries = async (
+  transaction: Transaction,
+  locked: LockedRow[],
+  plans: ReadonlyMap<string, Plan>,
+  {
+    planTeamDamage,
+    batchId,
+    afterWrite
+  }: {
+    planTeamDamage: TeamDamagePlan
+    batchId?: string
+    afterWrite?: (
+      transaction: Transaction,
+      enrollmentId: string,
+      entryId: string
+    ) => Promise<void>
+  }
+) => {
+  const balances = new Map(locked.map((row) => [row.id, balancesOf(row)]))
+  const recorded = new Map<string, Awaited<ReturnType<typeof writePlan>>>()
+  const changes: EntryChange[] = []
+  for (const row of locked) {
+    const plan = plans.get(row.id)
+    if (!plan) continue
+    const before = balances.get(row.id)!
+    const written = await writePlan(
+      transaction,
+      row.id,
+      await plan(before, transaction),
+      batchId
+    )
+    balances.set(row.id, written.balances)
+    recorded.set(row.id, written)
+    changes.push({
+      enrollmentId: row.id,
+      teamId: row.teamId,
+      entryId: written.entry.id,
+      before,
+      after: written.balances
+    })
+    await afterWrite?.(transaction, row.id, written.entry.id)
+  }
+
+  const members = locked.flatMap(({ id, teamId, endedAt }) =>
+    teamId && !endedAt ? [{ id, teamId }] : []
+  )
+  const { damages, balances: damaged } = planTeamDamage(
+    changes,
+    members,
+    balances
+  )
+  if (damages.length === 0) return recorded
+
+  const authorOf = new Map(
+    recorded.values().map(({ entry }) => [entry.id, entry.createdById])
+  )
+  await transaction.insert(ledgerEntries).values(
+    damages.map(({ enrollmentId, parentEntryId, sourceId, hpDelta }) => ({
+      enrollmentId,
+      type: 'team_damage' as const,
+      xpDelta: 0,
+      hpDelta,
+      coinDelta: 0,
+      sourceId,
+      parentEntryId,
+      batchId,
+      createdById: authorOf.get(parentEntryId)
+    }))
+  )
+  const damagedIds = new Set(damages.map(({ enrollmentId }) => enrollmentId))
+  for (const enrollmentId of damagedIds) {
+    await transaction
+      .update(enrollments)
+      .set(damaged.get(enrollmentId)!)
+      .where(eq(enrollments.id, enrollmentId))
+  }
+  return recorded
+}
+
 // The row lock makes concurrent entries of one enrollment wait for each other, so each plan starts
 // from the balances the previous one left. `plan` and `afterWrite` may throw to cancel the
 // transaction, and `plan` gets the transaction to read what else the lock guards
 const record = async (
   enrollmentId: string,
-  plan: (
-    balances: Balances,
-    transaction: Transaction
-  ) => EntryPlan | Promise<EntryPlan>,
-  afterWrite?: (transaction: Transaction, entryId: string) => Promise<void>
+  plan: Plan,
+  {
+    planTeamDamage,
+    afterWrite
+  }: {
+    planTeamDamage: TeamDamagePlan
+    afterWrite?: (transaction: Transaction, entryId: string) => Promise<void>
+  }
 ) =>
   database.transaction(async (transaction) => {
-    const [locked] = await transaction
-      .select({ classId: enrollments.classId, ...balanceColumns })
-      .from(enrollments)
-      .where(eq(enrollments.id, enrollmentId))
-      .for('update')
-    if (!locked) return
+    const locked = await lockWithTeammates(transaction, [enrollmentId])
+    const target = locked.find(({ id }) => id === enrollmentId)
+    if (!target) return
 
-    const recorded = await writePlan(
+    const recorded = await writeEntries(
       transaction,
-      enrollmentId,
-      await plan(balancesOf(locked), transaction)
+      locked,
+      new Map([[enrollmentId, plan]]),
+      {
+        planTeamDamage,
+        afterWrite: afterWrite
+          ? (lockedTransaction, _, entryId) =>
+              afterWrite(lockedTransaction, entryId)
+          : undefined
+      }
     )
-    await afterWrite?.(transaction, recorded.entry.id)
-    return { ...recorded, classId: locked.classId }
+    return { ...recorded.get(enrollmentId)!, classId: target.classId }
   })
 
 // All or nothing: a batch never reaches only part of the students. `afterWrite` runs under the lock
 // of each enrollment and may throw to cancel the whole batch
 const recordBatch = async (
   plans: Map<string, (balances: Balances) => EntryPlan>,
-  afterWrite?: (
-    transaction: Transaction,
-    enrollmentId: string,
-    entryId: string
-  ) => Promise<void>
+  {
+    planTeamDamage,
+    afterWrite
+  }: {
+    planTeamDamage: TeamDamagePlan
+    afterWrite?: (
+      transaction: Transaction,
+      enrollmentId: string,
+      entryId: string
+    ) => Promise<void>
+  }
 ) =>
   database.transaction(async (transaction) => {
-    const locked = await lockBalances(transaction, plans.keys().toArray())
-    if (locked.length !== plans.size) return
+    const locked = await lockWithTeammates(transaction, plans.keys().toArray())
+    if (locked.filter(({ id }) => plans.has(id)).length !== plans.size) return
 
     const batchId = crypto.randomUUID()
-    for (const row of locked) {
-      const recorded = await writePlan(
-        transaction,
-        row.id,
-        plans.get(row.id)!(balancesOf(row)),
-        batchId
-      )
-      await afterWrite?.(transaction, row.id, recorded.entry.id)
-    }
+    await writeEntries(transaction, locked, plans, {
+      planTeamDamage,
+      batchId,
+      afterWrite
+    })
     return {
       batchId,
-      classIds: [...new Set(locked.map(({ classId }) => classId))]
+      classIds: [
+        ...new Set(
+          locked.filter(({ id }) => plans.has(id)).map(({ classId }) => classId)
+        )
+      ]
     }
   })
 
@@ -238,16 +402,20 @@ const reverseBatch = async (
     return 'reversed' as const
   })
 
-// `plan` and `afterWrite` may throw to cancel the transaction
+// `check` and `afterWrite` may throw to cancel the transaction. The entries of the teammates an entry
+// damaged (#103) are reversed with it, under the lock of each enrollment
 const reverseEntry = async (
   classId: string,
   entryId: string,
-  plan: (
-    balances: Balances,
-    entries: RecordedEntry[],
-    enrollment: { endedAt: Date | null }
-  ) => ReversalPlan,
-  afterWrite?: (transaction: Transaction) => Promise<void>
+  {
+    check,
+    plan,
+    afterWrite
+  }: {
+    check: (target: RecordedEntry, enrollment: { endedAt: Date | null }) => void
+    plan: (balances: Balances, entries: RecordedEntry[]) => ReversalPlan
+    afterWrite?: (transaction: Transaction) => Promise<void>
+  }
 ) =>
   database.transaction(async (transaction) => {
     const entryAndDerived = or(
@@ -259,14 +427,12 @@ const reverseEntry = async (
       .from(ledgerEntries)
       .innerJoin(enrollments, eq(enrollments.id, ledgerEntries.enrollmentId))
       .where(and(entryAndDerived, eq(enrollments.classId, classId)))
-    const enrollmentId = entries[0]?.enrollmentId
-    if (!enrollmentId) return 'not_found' as const
+    const target = entries.find(({ id }) => id === entryId)
+    if (!target) return 'not_found' as const
 
-    const [locked] = await transaction
-      .select({ ...balanceColumns, endedAt: enrollments.endedAt })
-      .from(enrollments)
-      .where(eq(enrollments.id, enrollmentId))
-      .for('update')
+    const locked = await lockBalances(transaction, [
+      ...new Set(entries.map(({ enrollmentId }) => enrollmentId))
+    ])
     // After the lock, so a concurrent reversal of the same entry is seen here
     if (
       await hasReversal(
@@ -277,17 +443,26 @@ const reverseEntry = async (
       return 'already_reversed' as const
     }
 
-    const { endedAt, ...balances } = locked!
-    await writeReversals(
-      transaction,
-      enrollmentId,
-      plan(balances, entries, { endedAt })
-    )
+    check(target, {
+      endedAt: locked.find(({ id }) => id === target.enrollmentId)!.endedAt
+    })
+    for (const row of locked) {
+      await writeReversals(
+        transaction,
+        row.id,
+        plan(
+          balancesOf(row),
+          entries.filter((entry) => entry.enrollmentId === row.id)
+        )
+      )
+    }
     await afterWrite?.(transaction)
     return 'reversed' as const
   })
 
 const entryAuthors = alias(users, 'entry_authors')
+const fallenEnrollments = alias(enrollments, 'fallen_enrollments')
+const fallenStudents = alias(users, 'fallen_students')
 
 const deltaColumns = {
   xpDelta: ledgerEntries.xpDelta,
@@ -303,6 +478,11 @@ const listHistory = async (
     offset
   }: { studentId?: string; limit: number; offset: number }
 ) => {
+  // The damage a fall caused belongs to the teammate, so it's listed in their history (#103)
+  const topLevel = or(
+    isNull(ledgerEntries.parentEntryId),
+    eq(ledgerEntries.type, 'team_damage')
+  )
   const entries = await database
     .select({
       id: ledgerEntries.id,
@@ -323,6 +503,7 @@ const listHistory = async (
       rewardName: rewards.name,
       itemId: ownedItems.itemId,
       objectiveName: objectives.name,
+      fallenStudentName: fallenStudents.name,
       authorName: entryAuthors.name
     })
     .from(ledgerEntries)
@@ -377,12 +558,23 @@ const listHistory = async (
         eq(ledgerEntries.type, 'quest_reward')
       )
     )
+    .leftJoin(
+      fallenEnrollments,
+      and(
+        eq(fallenEnrollments.id, ledgerEntries.sourceId),
+        eq(ledgerEntries.type, 'team_damage')
+      )
+    )
+    .leftJoin(
+      fallenStudents,
+      eq(fallenStudents.id, fallenEnrollments.studentId)
+    )
     .leftJoin(entryAuthors, eq(entryAuthors.id, ledgerEntries.createdById))
     .where(
       and(
         eq(enrollments.classId, classId),
         studentId ? eq(enrollments.studentId, studentId) : undefined,
-        isNull(ledgerEntries.parentEntryId),
+        topLevel,
         ne(ledgerEntries.type, 'reversal')
       )
     )
@@ -401,7 +593,12 @@ const listHistory = async (
       ...deltaColumns
     })
     .from(ledgerEntries)
-    .where(inArray(ledgerEntries.parentEntryId, entryIds))
+    .where(
+      and(
+        inArray(ledgerEntries.parentEntryId, entryIds),
+        ne(ledgerEntries.type, 'team_damage')
+      )
+    )
   const reversals = await database
     .select({
       reversedEntryId: ledgerEntries.reversedEntryId,

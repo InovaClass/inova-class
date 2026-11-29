@@ -73,6 +73,12 @@ export const ClassShell = ({
           Consequências
         </Link>
         <Link
+          href={`/professor/turmas/${schoolClass.id}/equipes`}
+          className={linkButtonVariants({ variant: 'outline' })}
+        >
+          Equipes
+        </Link>
+        <Link
           href={`/professor/turmas/${schoolClass.id}/eventos`}
           className={linkButtonVariants({ variant: 'outline' })}
         >

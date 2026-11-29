@@ -13,6 +13,7 @@ const ENTRY_TITLES: Record<LedgerEntryType, string> = {
   quest_reward: 'Objetivo',
   quest_penalty: 'Multa por atraso',
   random_event: 'Evento do dia',
+  team_damage: 'Dano de equipe',
   reversal: 'Reversão'
 }
 
@@ -25,7 +26,12 @@ export const entryTitle = (entry: {
   rewardName: string | null
   itemName: string | null
   objectiveName: string | null
+  fallenStudentName: string | null
 }) => {
+  // The name is gone once the account of the student who fell is deleted
+  if (entry.type === 'team_damage') {
+    return `Dano de equipe: ${entry.fallenStudentName ?? 'um colega'} ficou sem HP`
+  }
   if (entry.consequenceName) return `Consequência: ${entry.consequenceName}`
   if (entry.randomEventName) return `Evento do dia: ${entry.randomEventName}`
   if (entry.powerName) return `Poder: ${entry.powerName}`
