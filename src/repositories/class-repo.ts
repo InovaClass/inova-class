@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 
 import { database } from '@/infra/database/client'
 import {
@@ -50,7 +50,7 @@ const listArchived = async (teacherId: string) =>
     })
     .from(classes)
     .where(and(eq(classes.teacherId, teacherId), isNotNull(classes.archivedAt)))
-    .orderBy(desc(classes.archivedAt))
+    .orderBy(desc(classes.archivedAt), desc(classes.id))
 
 const findActive = async (teacherId: string, classId: string) => {
   const [schoolClass] = await database
@@ -147,7 +147,7 @@ const updateActive = async (
 const archiveActive = async (teacherId: string, classId: string) => {
   const [schoolClass] = await database
     .update(classes)
-    .set({ archivedAt: new Date() })
+    .set({ archivedAt: sql`now()` })
     .where(activeClassOf(teacherId, classId))
     .returning()
   return schoolClass
