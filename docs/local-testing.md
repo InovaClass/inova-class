@@ -240,7 +240,13 @@ Use a new private window for the invited student, since the invite signs them in
 - Signed out, open `/professor` or `/aluno`. You're sent to `/entrar`.
 - Signed out, open `/`. The landing page shows how XP, HP and coins work and the three character classes, each with its color under the name; "Sou professor" and "Sou aluno" lead to their sign-up pages, "Entrar" to `/entrar`, and the footer links to the terms, the privacy policy and the credits. Signed in, `/` sends you to your dashboard.
 
-## 16. Delete an account
+## 16. Sign-in methods
+
+- **A:** click "Minha conta". "Formas de entrar" lists "Senha" as "Conectada", without "Desconectar", since it's the only one. Without the Google credentials that's the only row.
+- With Google sign-in on, "Google" shows "Não conectado" and "Conectar". Click it and pick a Google account, under the same email or another: you come back with "Google conectado. Agora você também pode entrar com ele.", and signing out and in with "Continuar com o Google" opens the same account. Cancelling on Google's page comes back with "A conexão com o Google foi cancelada.", and a Google account already connected to another account with "Esta conta do Google já está conectada a outra conta.".
+- With both connected, each row has "Desconectar". Disconnect the password and confirm: "Senha desconectada." shows, the other "Desconectar" is gone, and "Excluir conta" now opens a confirmation instead of asking for the password. "Esqueci minha senha" gives the account a password again; an account created with Google gets its first one the same way. More than 24 hours after signing in, disconnecting asks to sign in again.
+
+## 17. Delete an account
 
 Do this last, or with accounts created only for it (`pnpm db:seed:users 1 1`), since nothing comes back.
 
@@ -249,11 +255,11 @@ Do this last, or with accounts created only for it (`pnpm db:seed:users 1 1`), s
 - **A:** click "Minha conta". The text counts the classes (archived ones too) and the students in them. Confirming with the password deletes the classes, and every student who joined them keeps the account, without those classes. A student A invited who never accepted the invite, and who isn't in another teacher's class, is deleted too.
 - With Google sign-in on, an account created with Google has no password: "Excluir conta" opens a confirmation instead. More than 24 hours after signing in, it asks to sign in again.
 
-## 17. Credits
+## 18. Credits
 
 - Open `/creditos` (also linked from the "Arte" section of `/termos`). Under "Personagens", three characters, a warrior, a mage and a healer, stand still in their first idle frame, and every LPC asset is listed below them with its authors, licenses and links. "Efeitos sonoros" credits jsfxr and the CC0 license of the sounds.
 - Turn on reduced motion in the system (or emulate `prefers-reduced-motion` in the browser's dev tools) and reload. The three characters stand still.
 
-## 18. Stop
+## 19. Stop
 
 Press `Ctrl+C` in the terminal to stop the app. The containers keep running; `pnpm services:stop` stops them and keeps the data, so the same accounts work next time.

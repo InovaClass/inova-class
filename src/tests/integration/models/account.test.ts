@@ -104,7 +104,104 @@ const newStudentScenario = async () => {
   return { teacher, schoolClass, student }
 }
 
+const linkGoogle = async (userId: string) =>
+  database.insert(accounts).values({
+    userId,
+    accountId: crypto.randomUUID(),
+    providerId: 'google'
+  })
+
+const providersOf = async (userId: string) => {
+  const linked = await database
+    .select({ providerId: accounts.providerId })
+    .from(accounts)
+    .where(eq(accounts.userId, userId))
+  return linked
+    .map(({ providerId }) => providerId)
+    .toSorted((a, b) => a.localeCompare(b))
+}
+
 describe('accountModel', () => {
+  describe('listSignInMethods', () => {
+    test('lists the methods of the account and whether one can be disconnected', async () => {
+      const { user } = await newSignedInUser({ role: 'teacher' })
+
+      const passwordOnly = await accountModel.listSignInMethods(user.id)
+      await linkGoogle(user.id)
+      const both = await accountModel.listSignInMethods(user.id)
+
+      expect(passwordOnly).toEqual({
+        password: true,
+        google: false,
+        canDisconnect: false
+      })
+      expect(both).toEqual({
+        password: true,
+        google: true,
+        canDisconnect: true
+      })
+    })
+  })
+
+  describe('disconnect', () => {
+    test('disconnects a method while another is left', async () => {
+      const { user, headers } = await newSignedInUser({ role: 'student' })
+      await linkGoogle(user.id)
+
+      await accountModel.disconnect(user.id, 'password', { headers })
+
+      expect(await providersOf(user.id)).toEqual(['google'])
+    })
+
+    test('keeps the only method of the account', async () => {
+      const { user, headers } = await newSignedInUser({ role: 'teacher' })
+
+      const attempt = accountModel.disconnect(user.id, 'password', { headers })
+
+      await expect(attempt).rejects.toBeInstanceOf(ValidationError)
+      expect(await providersOf(user.id)).toEqual(['credential'])
+    })
+
+    test('keeps one method when both are disconnected at once', async () => {
+      const { user, headers } = await newSignedInUser({ role: 'teacher' })
+      await linkGoogle(user.id)
+
+      const results = await Promise.allSettled([
+        accountModel.disconnect(user.id, 'password', { headers }),
+        accountModel.disconnect(user.id, 'google', { headers })
+      ])
+
+      expect(
+        results
+          .map(({ status }) => status)
+          .toSorted((a, b) => a.localeCompare(b))
+      ).toEqual(['fulfilled', 'rejected'])
+      expect(await providersOf(user.id)).toHaveLength(1)
+    })
+
+    test('rejects a method the account does not have', async () => {
+      const { user, headers } = await newSignedInUser({ role: 'teacher' })
+
+      const attempt = accountModel.disconnect(user.id, 'google', { headers })
+
+      await expect(attempt).rejects.toBeInstanceOf(ValidationError)
+    })
+
+    test('asks to sign in again when the session is old', async () => {
+      const { user, headers } = await newSignedInUser({ role: 'teacher' })
+      await linkGoogle(user.id)
+      await database
+        .update(sessions)
+        .set({ createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) })
+        .where(eq(sessions.userId, user.id))
+
+      const attempt = accountModel.disconnect(user.id, 'google', { headers })
+
+      await expect(attempt).rejects.toBeInstanceOf(UnauthorizedError)
+      expect(await providersOf(user.id)).toEqual(['credential', 'google'])
+    })
+  })
+
   describe('deleteOwn', () => {
     test('deletes a student who confirms with the password, along with the enrollments and the sessions', async () => {
       const teacher = await newUser({ role: 'teacher' })
