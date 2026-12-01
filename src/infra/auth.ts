@@ -152,6 +152,11 @@ export const auth = betterAuth({
       after(() => sendEmail({ to: user.email, ...verifyEmailTemplate(url) }))
     }
   },
+  account: {
+    // An explicit link runs under the session of the account it joins, so the Google account may
+    // use another email (#45); a sign-in still links only by the same email
+    accountLinking: { allowDifferentEmails: true }
+  },
   socialProviders: { google },
   plugins: [
     username({

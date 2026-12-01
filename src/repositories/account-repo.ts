@@ -67,6 +67,39 @@ const hasPassword = async (userId: string) => {
   return credential !== undefined
 }
 
+const listProviders = async (userId: string) => {
+  const linked = await database
+    .select({ providerId: accounts.providerId })
+    .from(accounts)
+    .where(eq(accounts.userId, userId))
+  return linked.map(({ providerId }) => providerId)
+}
+
+// Under the lock of the user, so two removals at once never both pass the check and leave the
+// account without a way to sign in (#45)
+const unlinkProvider = async (
+  userId: string,
+  providerId: string,
+  check: (linkedProviders: string[]) => void
+) =>
+  database.transaction(async (transaction) => {
+    await transaction
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
+    const linked = await transaction
+      .select({ providerId: accounts.providerId })
+      .from(accounts)
+      .where(eq(accounts.userId, userId))
+    check(linked.map((account) => account.providerId))
+    await transaction
+      .delete(accounts)
+      .where(
+        and(eq(accounts.userId, userId), eq(accounts.providerId, providerId))
+      )
+  })
+
 const countClassesAndStudents = async (teacherId: string) => {
   const [totals] = await database
     .select({
@@ -233,6 +266,8 @@ const deleteInvitedStudent = async (
 
 export const accountRepo = {
   hasPassword,
+  listProviders,
+  unlinkProvider,
   countClassesAndStudents,
   countStudentClasses,
   listDeletableStudents,
